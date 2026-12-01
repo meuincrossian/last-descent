@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27539683e604b43c2a501db035db4b75, type: 3}
+  m_Name: SoundLibrary
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundLibrary
+  _entries:
+  - Id: 1
+    Cue: {fileID: 11400000, guid: 295876fb32d4a4e78af3ac54d295ecde, type: 2}
+  - Id: 2
+    Cue: {fileID: 11400000, guid: de420075781d148b898232a6995b60eb, type: 2}
+  - Id: 3
+    Cue: {fileID: 11400000, guid: 49c5d2e25fe9c4bdc80210d19d48acad, type: 2}
+  - Id: 4
+    Cue: {fileID: 11400000, guid: 3a820bbbca59f45608d3f2f1a666ae04, type: 2}
+  - Id: 5
+    Cue: {fileID: 11400000, guid: 14c256fb842d24c9783e3102d52b9b9e, type: 2}
+  - Id: 6
+    Cue: {fileID: 11400000, guid: 77eefc151848a494496f201e398c66ae, type: 2}
+  - Id: 7
+    Cue: {fileID: 11400000, guid: 62adae27fdb0d40e9a6ba25b8f7ed299, type: 2}
+  - Id: 8
+    Cue: {fileID: 11400000, guid: 4ccf71b8f81d9430b9d54b75ea5f9ca4, type: 2}
+  - Id: 9
+    Cue: {fileID: 11400000, guid: 330c49a1c4b964cf4b2e9d1b40ee347c, type: 2}
