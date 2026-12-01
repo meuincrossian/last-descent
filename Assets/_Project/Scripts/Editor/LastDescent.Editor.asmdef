@@ -1,0 +1,22 @@
+{
+    "name": "LastDescent.Editor",
+    "rootNamespace": "LastDescent.EditorTools",
+    "references": [
+        "LastDescent.Runtime",
+        "AncientDungeon.Art",
+        "Unity.Netcode.Runtime",
+        "Unity.Netcode.Editor",
+        "Unity.Networking.Transport",
+        "Unity.InputSystem",
+        "Unity.Cinemachine",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Universal.2D.Runtime",
+        "Unity.RenderPipelines.Universal.Editor",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.AI.Navigation",
+        "NavMeshPlus",
+        "PrimeTween.Runtime"
+    ],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}
