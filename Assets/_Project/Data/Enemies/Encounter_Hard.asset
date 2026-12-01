@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66df50b40d81e4bb9af20720b7188e3f, type: 3}
+  m_Name: Encounter_Hard
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EncounterDefinition
+  _tier: 4
+  _waves:
+  - {fileID: 11400000, guid: adb6cfc69bb2546368b78a17fce94605, type: 2}
+  - {fileID: 11400000, guid: e716e8b5894d54ec094344d7aabcdf7c, type: 2}
+  - {fileID: 11400000, guid: d44836ac044314c858663fc27401e7e1, type: 2}
+  _firstWaveDelay: 0.8
+  _delayBetweenWaves: 3
+  _nextWaveAtAlive: 1

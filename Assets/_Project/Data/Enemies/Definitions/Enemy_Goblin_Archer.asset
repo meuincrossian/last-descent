@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6551d06e376984514886822500be8f65, type: 3}
+  m_Name: Enemy_Goblin_Archer
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemyDefinition
+  _displayName: Goblin Archer
+  _prefab: {fileID: 8243423680402931205, guid: a0dce06a8ba3a442499cfb083368edb9, type: 3}
+  _visualPrefab: {fileID: 910000023, guid: 818023fbaef5463783ba2732febb42d4, type: 3}
+  _animatorController: {fileID: 9100000, guid: 903971d67419587448fe72f5641a5f30, type: 2}
+  _tiers: 14
+  _maxHealth: 35
+  _moveSpeed: 2.3
+  _acceleration: 25
+  _knockbackResistance: 0
+  _stunKnockbackThreshold: 4
+  _stunDuration: 0.45
+  _aggroRadius: 9
+  _corridorAggroRadius: 5
+  _attackType: 1
+  _attackDamage: 9
+  _attackKnockback: 2
+  _attackRange: 6
+  _meleeHitRadius: 0.7
+  _cooldown: 2
+  _windup: 0.6
+  _recover: 0.4
+  _lungeImpulse: 0
+  _projectile:
+    Prefab: {fileID: 3016003997849143532, guid: 0cfe09358f22e43b0beee27f27b86952, type: 3}
+    Speed: 9
+    Lifetime: 1.0666667
+    Count: 1
+    SpreadDegrees: 0
+    MuzzleOffset: {x: 0, y: 0.45}
+  _contactDamage: 0
+  _contactInterval: 0.8
+  _deathDuration: 0.8
+  _goldValue: 5
+  _scrapValue: 3
+  _dropTable:
+  - Label: Energy orb (Attacker ammo)
+    PickupPrefab: {fileID: 0}
+    Chance: 0.45
+    MinCount: 1
+    MaxCount: 2
+  - Label: Health potion
+    PickupPrefab: {fileID: 0}
+    Chance: 0.04
+    MinCount: 1
+    MaxCount: 1
+  - Label: Weapon / trap item
+    PickupPrefab: {fileID: 0}
+    Chance: 0.02
+    MinCount: 1
+    MaxCount: 1
