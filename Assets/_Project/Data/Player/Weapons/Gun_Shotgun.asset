@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d32d2d94faf3e417cbf2f18f96a0daf6, type: 3}
+  m_Name: Gun_Shotgun
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Player.GunWeaponDefinition
+  _id: Shotgun
+  _displayName: Shotgun
+  _description: Five pellets in a wide fan.
+  _icon: {fileID: 21300000, guid: 789aa92c8338145c4a8ec0555fc62782, type: 3}
+  _price: 60
+  _rarity: 1
+  _rollWeight: 1
+  _damage: 4
+  _fireRate: 1.4
+  _energyCost: 3
+  _range: 7
+  _knockback: 3
+  _critChance: 0.05
+  _critMultiplier: 2
+  _autoAimRange: 5.6
+  _shakeOnAttack: 0.15
+  _projectilePrefab: {fileID: 2409581827599842638, guid: b2095883a1390420685840ca6389b44c, type: 3}
+  _projectileSpeed: 15
+  _pellets: 5
+  _spreadDegrees: 30
+  _jitterDegrees: 4
+  _splashRadius: 0
+  _muzzleOffset: {x: 0, y: 0.6}
