@@ -73,7 +73,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Net.PlayerSpawner
   ShowTopMostFoldoutHeaderGroup: 1
-  _playerPrefab: {fileID: 0}
+  _playerPrefab: {fileID: 3279142632014068213, guid: 16ca96a5c679d4aba889a2b600e42fd3, type: 3}
   _botPrefab: {fileID: 0}
   _spawnPoint: {fileID: 0}
   _secondPlayerOffset: {x: 1.5, y: 0}

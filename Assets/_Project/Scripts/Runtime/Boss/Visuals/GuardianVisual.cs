@@ -78,7 +78,7 @@ namespace LastDescent.Boss
         public void Flash()
         {
             if (!_sprite) return;
-            Tween.StopAll(_sprite);
+            StopSpriteTweens();
             _sprite.color = _flashColor;
             Tween.Color(_sprite, _tint, _flashTime * 2f, Ease.OutQuad);
         }
@@ -87,7 +87,7 @@ namespace LastDescent.Boss
         public void PlayWindup(float seconds)
         {
             if (!_sprite || _dead) return;
-            Tween.StopAll(_sprite);
+            StopSpriteTweens();
             Tween.Color(_sprite, Color.Lerp(_tint, new Color(1f, 0.25f, 0.3f), 0.6f), Mathf.Max(0.05f, seconds * 0.5f),
                 Ease.InOutSine, cycles: 2, cycleMode: CycleMode.Yoyo);
         }
@@ -99,8 +99,8 @@ namespace LastDescent.Boss
             Play(_death + _facing, force: true);
             if (_aura) _aura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             if (!_sprite) return;
-            Tween.StopAll(_sprite);
-            Sequence.Create()
+            StopSpriteTweens();
+            _deathSequence = Sequence.Create()
                 .Chain(Tween.Color(_sprite, Color.white, 0.1f, cycles: 6, cycleMode: CycleMode.Yoyo))
                 .Chain(Tween.Alpha(_sprite, 1f, 0f, Mathf.Max(0.1f, seconds - 0.6f), Ease.InQuad));
         }
@@ -110,8 +110,17 @@ namespace LastDescent.Boss
         {
             _dead = false;
             _lockedUntil = 0f;
-            if (_sprite) { Tween.StopAll(_sprite); _sprite.color = _tint; }
+            if (_sprite) { StopSpriteTweens(); _sprite.color = _tint; }
             if (_aura) _aura.Play(true);
+        }
+
+        private Sequence _deathSequence;
+
+        // Child tweens of a Sequence cannot be stopped individually (PrimeTween), so stop the sequence first.
+        private void StopSpriteTweens()
+        {
+            _deathSequence.Stop();
+            Tween.StopAll(_sprite);
         }
 
         private void Play(string state, bool force = false)

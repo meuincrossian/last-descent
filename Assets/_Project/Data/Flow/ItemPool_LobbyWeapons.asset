@@ -12,5 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 13c446177a9de454a89a4cf20ddf3f31, type: 3}
   m_Name: ItemPool_LobbyWeapons
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Flow.ItemPool
-  _items: []
-  _rollCount: 2
+  _items:
+  - {fileID: 11400000, guid: 5e58de523373f47738cc78a0026e9ca2, type: 2}
+  - {fileID: 11400000, guid: 206ff4bd4471f4a4885c0886ba944fef, type: 2}
+  _rollCount: 1

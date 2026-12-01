@@ -76,6 +76,8 @@ namespace LastDescent.Enemies
         /// <summary>Server: an enemy was spawned.</summary>
         public event Action<Enemy> EnemySpawned;
 
+        private Sequence _flare;
+
         private void OnEnable() => SpawnerRegistry.Register(this);
         private void OnDisable() => SpawnerRegistry.Unregister(this);
 
@@ -239,18 +241,17 @@ namespace LastDescent.Enemies
         private void Flare()
         {
             if (!_light) return;
+            _flare.Stop(); // stop the whole sequence; its child tweens may not be stopped one by one
             var flicker = _light.GetComponent<FlickerLight2D>();
             if (flicker)
             {
-                Tween.StopAll(flicker);
-                Sequence.Create()
+                _flare = Sequence.Create()
                     .Chain(Tween.Custom(flicker, 1f, _flareBoost, 0.3f, (f, v) => f.boost = v))
                     .Chain(Tween.Custom(flicker, _flareBoost, 1f, 1.5f, (f, v) => f.boost = v));
                 return;
             }
             if (_baseIntensity < 0f) _baseIntensity = _light.intensity;
-            Tween.StopAll(_light);
-            Sequence.Create()
+            _flare = Sequence.Create()
                 .Chain(Tween.Custom(_light, _baseIntensity, _baseIntensity * _flareBoost, 0.3f, (l, v) => l.intensity = v))
                 .Chain(Tween.Custom(_light, _baseIntensity * _flareBoost, _baseIntensity, 1.5f, (l, v) => l.intensity = v));
         }

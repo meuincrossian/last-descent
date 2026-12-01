@@ -86,6 +86,8 @@ namespace LastDescent.Net
                 return;
             }
             marker.ServerSetBot(true);
+            // The Player feature keeps its own bot flag (IPlayerAvatar.IsBot); it must be set before Spawn.
+            if (go.TryGetComponent<LastDescent.Player.PlayerAvatar>(out var avatar)) avatar.MarkAsBot();
             no.SpawnWithOwnership(NetworkManager.ServerClientId, destroyWithScene: true);
             marker.ServerSetBot(true);
             _bot = no;

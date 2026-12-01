@@ -21,6 +21,7 @@ GameObject:
   - component: {fileID: 6298084507658091457}
   - component: {fileID: 2106102894363565271}
   - component: {fileID: 1382541137445888897}
+  - component: {fileID: 4287542945720853351}
   m_Layer: 15
   m_Name: Enemy_Goblin_Dagger
   m_TagString: Untagged
@@ -312,6 +313,29 @@ MonoBehaviour:
   _sprite: {fileID: 3989892135076311066}
   _windupTint: {r: 1, g: 0.45, b: 0.45, a: 1}
   _logTransitions: 0
+--- !u!114 &4287542945720853351
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4841625569070055519}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6fd5fe3eeefd439f96b26ce9050eae5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.FX.HitFeedback
+  _visual: {fileID: 0}
+  _flashMaterial: {fileID: 0}
+  _flashColor: {r: 1, g: 1, b: 1, a: 1}
+  _flashSeconds: 0.08
+  _squash: {x: 0.25, y: -0.2, z: 0}
+  _squashSeconds: 0.18
+  _showDamageNumbers: 1
+  _hitFx: 0
+  _deathFx: 1
+  _deathShake: 0.3
+  _hitSound: 1
 --- !u!1001 &3989892134842158979
 PrefabInstance:
   m_ObjectHideFlags: 0

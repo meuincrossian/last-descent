@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: ItemPool_LobbyArmor
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Flow.ItemPool
   _items: []
-  _rollCount: 2
+  _rollCount: 1

@@ -169,6 +169,9 @@ GameObject:
   - component: {fileID: 602646603808901005}
   - component: {fileID: 9173804243871203524}
   - component: {fileID: 4244746389761637093}
+  - component: {fileID: 1105025687336218512}
+  - component: {fileID: 6251635753956801778}
+  - component: {fileID: 6554383701742979681}
   m_Layer: 14
   m_Name: Player
   m_TagString: Player
@@ -601,3 +604,56 @@ MonoBehaviour:
   _hitPoseTime: 0.25
   _moveThreshold: 0.4
   _hitFlash: {r: 1, g: 0.35, b: 0.35, a: 1}
+--- !u!114 &1105025687336218512
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3279142632014068213}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a541474f0ef544edc9d1f1a613918d56, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Traps.TrapPlacer
+  ShowTopMostFoldoutHeaderGroup: 1
+  _loadout: {fileID: 11400000, guid: ff749d42081fd4a22909d82257ac042c, type: 2}
+  _blockerProbe: 0.8
+--- !u!114 &6251635753956801778
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3279142632014068213}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd811dc805f8842ae8bb76251023e423, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Traps.SupplySender
+  ShowTopMostFoldoutHeaderGroup: 1
+  _rules: {fileID: 11400000, guid: 258ab022590d44dcba6644e0c75305b5, type: 2}
+  _supplyPickupPrefab: {fileID: 5981856862181406124, guid: 8c3add677b78f459cb25fbf9c39f2d27, type: 3}
+--- !u!114 &6554383701742979681
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3279142632014068213}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6fd5fe3eeefd439f96b26ce9050eae5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.FX.HitFeedback
+  _visual: {fileID: 0}
+  _flashMaterial: {fileID: 0}
+  _flashColor: {r: 1, g: 1, b: 1, a: 1}
+  _flashSeconds: 0.08
+  _squash: {x: 0.25, y: -0.2, z: 0}
+  _squashSeconds: 0.18
+  _showDamageNumbers: 1
+  _hitFx: 0
+  _deathFx: 1
+  _deathShake: 0.3
+  _hitSound: 1

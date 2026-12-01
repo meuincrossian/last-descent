@@ -532,7 +532,7 @@ MonoBehaviour:
   m_Light2DProvider:
     rid: -2
   m_SelectionSources:
-    rid: 6933776551748304896
+    rid: 6933776551946223619
   m_FalloffIntensity: 0.6
   m_Color: {r: 0.62, g: 0.28, b: 1, a: 1}
   m_Intensity: 1.6
@@ -578,7 +578,7 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 6933776551748304896
+    - rid: 6933776551946223619
       type: {class: Light2DProviderSources, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_SelectedHashCode: 3
@@ -714,6 +714,8 @@ GameObject:
   - component: {fileID: 8167839728738723299}
   - component: {fileID: 5631012828569726595}
   - component: {fileID: 8214600571382040684}
+  - component: {fileID: 5274702571609752266}
+  - component: {fileID: 3703843693424286130}
   m_Layer: 15
   m_Name: ArmorPylon
   m_TagString: Untagged
@@ -914,6 +916,55 @@ MonoBehaviour:
   _destroyedTint: {r: 0.3, g: 0.25, b: 0.35, a: 1}
   _breakShake: 0.9
   _tetherHeight: 2.2
+--- !u!114 &5274702571609752266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4790221578225207572}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6fd5fe3eeefd439f96b26ce9050eae5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.FX.HitFeedback
+  _visual: {fileID: 0}
+  _flashMaterial: {fileID: 0}
+  _flashColor: {r: 1, g: 1, b: 1, a: 1}
+  _flashSeconds: 0.08
+  _squash: {x: 0.25, y: -0.2, z: 0}
+  _squashSeconds: 0.18
+  _showDamageNumbers: 1
+  _hitFx: 0
+  _deathFx: 1
+  _deathShake: 0.3
+  _hitSound: 1
+--- !u!114 &3703843693424286130
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4790221578225207572}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d34731c6ff31c47f5a3bf50156c3167e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemySpawnPillar
+  ShowTopMostFoldoutHeaderGroup: 1
+  _roomId: 6
+  _encounter: {fileID: 0}
+  _pressure: {fileID: 0}
+  _bossPylon: {fileID: 11400000, guid: e741cda5feb67456eb77831957a3b3ff, type: 2}
+  _seed: 0
+  _spawnPoints: []
+  _ringRadius: 2
+  _ringCount: 6
+  _jitter: 0.25
+  _telegraphPrefab: {fileID: 169637309950365205, guid: 619c9f0c7cfb44ad99c3ec6e5225ad52, type: 3}
+  _telegraphTime: 0.6
+  _light: {fileID: 0}
+  _flareBoost: 3
 --- !u!1 &4877637757357157852
 GameObject:
   m_ObjectHideFlags: 0

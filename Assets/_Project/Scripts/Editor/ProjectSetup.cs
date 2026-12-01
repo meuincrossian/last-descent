@@ -28,6 +28,7 @@ namespace LastDescent.EditorTools
         [MenuItem("LastDescent/Setup/Configure Project")]
         public static void Run()
         {
+            AddTags("SealCore");
             AddPhysicsLayers();
             AddSortingLayers();
             ConfigureCollisionMatrix();
@@ -40,6 +41,21 @@ namespace LastDescent.EditorTools
 
         private static SerializedObject TagManager() =>
             new(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+
+        private static void AddTags(params string[] tags)
+        {
+            var tm = TagManager();
+            var list = tm.FindProperty("tags");
+            foreach (var tag in tags)
+            {
+                bool exists = false;
+                for (int i = 0; i < list.arraySize; i++) if (list.GetArrayElementAtIndex(i).stringValue == tag) exists = true;
+                if (exists) continue;
+                list.InsertArrayElementAtIndex(list.arraySize);
+                list.GetArrayElementAtIndex(list.arraySize - 1).stringValue = tag;
+            }
+            tm.ApplyModifiedPropertiesWithoutUndo();
+        }
 
         private static void AddPhysicsLayers()
         {

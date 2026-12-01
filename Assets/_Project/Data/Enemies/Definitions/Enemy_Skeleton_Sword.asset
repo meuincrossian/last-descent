@@ -48,12 +48,12 @@ MonoBehaviour:
   _scrapValue: 5
   _dropTable:
   - Label: Energy orb (Attacker ammo)
-    PickupPrefab: {fileID: 0}
+    PickupPrefab: {fileID: 5981856862181406124, guid: 8c3add677b78f459cb25fbf9c39f2d27, type: 3}
     Chance: 0.35
     MinCount: 1
     MaxCount: 2
   - Label: Health potion
-    PickupPrefab: {fileID: 0}
+    PickupPrefab: {fileID: 992356249228858250, guid: f2c8b49ab1a824c46b336dd6b4fc79ba, type: 3}
     Chance: 0.04
     MinCount: 1
     MaxCount: 1

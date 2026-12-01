@@ -1,0 +1,280 @@
+using System.Collections.Generic;
+using System.Linq;
+using AncientDungeon;
+using LastDescent.Core;
+using LastDescent.Enemies;
+using LastDescent.FX;
+using LastDescent.Integration;
+using LastDescent.Net;
+using LastDescent.Traps;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace LastDescent.EditorTools
+{
+    /// <summary>
+    /// Lead integration: runs every feature builder in dependency order, patches the cross-feature prefab
+    /// links, registers network prefabs and composes the playable <c>Game.unity</c> from the art-pack map.
+    /// Idempotent. Batch: <c>-executeMethod LastDescent.EditorTools.GameIntegration.BuildAll -quit</c>.
+    /// </summary>
+    public static class GameIntegration
+    {
+        private const string MapScene = "Assets/Scenes/AncientDungeon.unity";
+        private const string GameScene = "Assets/_Project/Scenes/Game.unity";
+        private const string Prefabs = "Assets/_Project/Prefabs";
+        private const string Data = "Assets/_Project/Data";
+
+        /// <summary>Everything: settings, feature assets, prefab links, network list, scene.</summary>
+        [MenuItem("LastDescent/Build/ALL (integration)")]
+        public static void BuildAll()
+        {
+            BuildAssets();
+            BuildScene();
+            Debug.Log("[LD] Integration: BuildAll done.");
+        }
+
+        /// <summary>Settings + every feature builder + cross-feature prefab patches + network prefab list.</summary>
+        [MenuItem("LastDescent/Build/Integration - assets only")]
+        public static void BuildAssets()
+        {
+            ProjectSetup.Run();
+            CameraSceneWiring.EnsureArtScriptsResolved();
+
+            PresentationBuilder.Build();
+            PlayerBuilder.Build();
+            TrapsBuilder.Build();
+            EnemiesBuilder.Build();
+            BossBuilder.Build();
+            NetBuilder.Build();     // after Player: creates PlayerBot variant + PlayerSpawner refs
+            FlowBuilder.Build();    // last: fills chest/shop pools from every ItemDefinition
+
+            PatchPlayer();
+            PatchHitFeedback();
+            PatchArmorPylon();
+            PatchEnemyDrops();
+            RegisterAllItems();
+            RegisterNetworkPrefabs();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[LD] Integration: assets done.");
+        }
+
+        // ---------------------------------------------------------------- prefab patches
+
+        private static void PatchPlayer()
+        {
+            EditPrefab($"{Prefabs}/Player/Player.prefab", root =>
+            {
+                var placer = GetOrAdd<TrapPlacer>(root);
+                Set(placer, "_loadout", Load<TrapLoadout>($"{Data}/Traps/TrapLoadout.asset"));
+                var supply = GetOrAdd<SupplySender>(root);
+                Set(supply, "_rules", Load<ScrapRules>($"{Data}/Traps/ScrapRules.asset"));
+                Set(supply, "_supplyPickupPrefab", Load<GameObject>($"{Prefabs}/Player/Pickups/EnergyPickup.prefab"));
+                GetOrAdd<HitFeedback>(root);
+            });
+            // The bot variant inherits the components above; make sure the Player feature's bot flag is set too.
+            EditPrefab($"{Prefabs}/Bot/PlayerBot.prefab", root =>
+            {
+                var avatar = root.GetComponent<LastDescent.Player.PlayerAvatar>();
+                if (avatar) Set(avatar, "_isBot", true);
+            });
+        }
+
+        private static void PatchHitFeedback()
+        {
+            var paths = new List<string>
+            {
+                $"{Prefabs}/Boss/Guardian.prefab", $"{Prefabs}/Boss/ArmorPylon.prefab", $"{Prefabs}/Flow/SealCore.prefab",
+            };
+            paths.AddRange(Find("t:Prefab Enemy_", $"{Prefabs}/Enemies"));
+            foreach (var p in paths)
+                EditPrefab(p, root => { if (root.GetComponent<Health>()) GetOrAdd<HitFeedback>(root); });
+        }
+
+        private static void PatchArmorPylon()
+        {
+            EditPrefab($"{Prefabs}/Boss/ArmorPylon.prefab", root =>
+            {
+                var pillar = GetOrAdd<EnemySpawnPillar>(root);
+                Set(pillar, "_roomId", 6);
+                Set(pillar, "_bossPylon", Load<BossPylonDefinition>($"{Data}/Enemies/BossPylon_Default.asset"));
+                var telegraph = Load<GameObject>($"{Prefabs}/Enemies/SpawnTelegraph.prefab");
+                if (telegraph) Set(pillar, "_telegraphPrefab", telegraph.GetComponent<SpawnTelegraph>());
+                Set(pillar, "_ringRadius", 2f);
+            });
+        }
+
+        private static void PatchEnemyDrops()
+        {
+            var energy = Load<GameObject>($"{Prefabs}/Player/Pickups/EnergyPickup.prefab");
+            var heal = Load<GameObject>($"{Prefabs}/Player/Pickups/HealPickup.prefab");
+            foreach (var path in Find("t:EnemyDefinition", $"{Data}/Enemies"))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<EnemyDefinition>(path);
+                var so = new SerializedObject(def);
+                var it = so.GetIterator();
+                while (it.NextVisible(true))
+                {
+                    if (it.propertyType != SerializedPropertyType.Generic || it.FindPropertyRelative("PickupPrefab") == null) continue;
+                    var label = it.FindPropertyRelative("Label").stringValue.ToLowerInvariant();
+                    var prefab = it.FindPropertyRelative("PickupPrefab");
+                    if (label.Contains("energy")) prefab.objectReferenceValue = energy;
+                    else if (label.Contains("health") || label.Contains("potion")) prefab.objectReferenceValue = heal;
+                    // "Weapon / trap item" stays empty: chests and the trader hand out items.
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        /// <summary>One database for every item so ids resolve on every machine (weapons, potions, traps...).</summary>
+        private static void RegisterAllItems()
+        {
+            var db = Load<ItemDatabase>($"{Data}/Player/PlayerItemDatabase.asset");
+            if (!db) { Debug.LogError("[LD] PlayerItemDatabase.asset missing."); return; }
+            foreach (var path in Find("t:ItemDefinition", Data))
+                db.Register(AssetDatabase.LoadAssetAtPath<ItemDefinition>(path));
+            EditorUtility.SetDirty(db);
+        }
+
+        private static void RegisterNetworkPrefabs()
+        {
+            var list = Load<NetworkPrefabsList>("Assets/DefaultNetworkPrefabs.asset");
+            if (!list) { Debug.LogError("[LD] DefaultNetworkPrefabs.asset missing."); return; }
+            int added = 0;
+            foreach (var path in Find("t:Prefab", Prefabs))
+            {
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (!go || !go.GetComponent<NetworkObject>()) continue;
+                if (list.PrefabList.Any(p => p.Prefab == go)) continue;
+                list.Add(new NetworkPrefab { Prefab = go });
+                added++;
+            }
+            EditorUtility.SetDirty(list);
+            Debug.Log($"[LD] Integration: {added} network prefabs registered ({list.PrefabList.Count} total).");
+        }
+
+        // ---------------------------------------------------------------- scene
+
+        /// <summary>Compose Game.unity from the map scene and wire every feature into it.</summary>
+        [MenuItem("LastDescent/Build/Integration - Game scene")]
+        public static void BuildScene()
+        {
+            AssetDatabase.DeleteAsset(GameScene);
+            AssetDatabase.CopyAsset(MapScene, GameScene);
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+
+            // The map ships demo objects that our systems replace.
+            foreach (var name in new[] { "Player (test)", "Attacker (Player)", "Main Camera" })
+            {
+                var go = GameObject.Find(name);
+                if (go) Object.DestroyImmediate(go);
+            }
+
+            var systems = new GameObject("[Systems]");
+            Instantiate($"{Prefabs}/Net/NetworkBootstrap.prefab", null); // NGO: NetworkManager must be a root object
+            var spawner = Instantiate($"{Prefabs}/Net/PlayerSpawner.prefab", systems.transform);
+            if (spawner)
+            {
+                var ps = spawner.GetComponent<PlayerSpawner>();
+                Set(ps, "_spawnPoint", GameObject.Find("PlayerStart_r1_0")?.transform);
+                Set(ps, "_playerPrefab", Load<GameObject>($"{Prefabs}/Player/Player.prefab"));
+                Set(ps, "_botPrefab", Load<GameObject>($"{Prefabs}/Bot/PlayerBot.prefab"));
+            }
+            Instantiate($"{Prefabs}/CameraSystem/CameraRig.prefab", systems.transform);
+            Instantiate($"{Prefabs}/FX/PresentationFX.prefab", systems.transform);
+            Instantiate($"{Prefabs}/Audio/AudioService.prefab", systems.transform);
+            new GameObject("GameTime", typeof(GameTime)).transform.SetParent(systems.transform);
+            new GameObject("IntegrationHub", typeof(IntegrationHub)).transform.SetParent(systems.transform);
+
+            PlacePillars();
+
+            FlowSceneWiring.Wire();
+            BossSceneWiring.Wire();
+            CameraSceneWiring.Wire();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            EnemiesNavMeshTool.SetupAndBake(true); // bakes and saves the scene
+
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(GameScene, true) };
+            Debug.Log("[LD] Integration: Game scene built.");
+        }
+
+        private static void PlacePillars()
+        {
+            var root = new GameObject("[Pillars]");
+            var rooms = Object.FindObjectsByType<RoomController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            (int room, string prefab)[] table = { (2, "Easy"), (3, "Medium"), (4, "Hard") };
+            foreach (var (roomId, tier) in table)
+            {
+                var rc = rooms.FirstOrDefault(r => r.roomId == roomId);
+                var go = Instantiate($"{Prefabs}/Enemies/EnemySpawnPillar_{tier}.prefab", root.transform);
+                if (!go || !rc) { Debug.LogError($"[LD] Pillar for room {roomId} not placed."); continue; }
+                go.transform.position = rc.spawner ? rc.spawner.position : rc.transform.position;
+                var pillar = go.GetComponent<EnemySpawnPillar>();
+                var points = rc.enemySpawns != null && rc.enemySpawns.Length > 0
+                    ? rc.enemySpawns
+                    : Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+                        .Where(t => t.name.StartsWith($"EnemySpawn_r{roomId}_")).ToArray();
+                Set(pillar, "_roomId", roomId);
+                SetArray(pillar, "_spawnPoints", points);
+                if (rc.spawnerLight) Set(pillar, "_light", rc.spawnerLight);
+            }
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        private static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
+
+        private static IEnumerable<string> Find(string filter, string folder) =>
+            AssetDatabase.FindAssets(filter, new[] { folder }).Select(AssetDatabase.GUIDToAssetPath);
+
+        private static GameObject Instantiate(string prefabPath, Transform parent)
+        {
+            var prefab = Load<GameObject>(prefabPath);
+            if (!prefab) { Debug.LogError($"[LD] Missing prefab {prefabPath}"); return null; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            return go;
+        }
+
+        private static void EditPrefab(string path, System.Action<GameObject> edit)
+        {
+            if (!Load<GameObject>(path)) { Debug.LogWarning($"[LD] Skip patch, missing {path}"); return; }
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try { edit(root); PrefabUtility.SaveAsPrefabAsset(root, path); }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        private static T GetOrAdd<T>(GameObject go) where T : Component =>
+            go.TryGetComponent<T>(out var c) ? c : go.AddComponent<T>();
+
+        private static void Set(Object target, string field, object value)
+        {
+            if (!target) return;
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field);
+            if (p == null) { Debug.LogWarning($"[LD] {target.GetType().Name}.{field} not found."); return; }
+            switch (value)
+            {
+                case Object o: p.objectReferenceValue = o; break;
+                case null: p.objectReferenceValue = null; break;
+                case bool b: p.boolValue = b; break;
+                case int i: p.intValue = i; break;
+                case float f: p.floatValue = f; break;
+                default: Debug.LogWarning($"[LD] Unsupported value for {field}"); return;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetArray(Object target, string field, IReadOnlyList<Transform> values)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field);
+            p.arraySize = values.Count;
+            for (int i = 0; i < values.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}
