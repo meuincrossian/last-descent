@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d11bebe5aaac5435e9cd56c285548f4b, type: 3}
+  m_Name: Melee_Dagger
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Player.MeleeWeaponDefinition
+  _id: Dagger
+  _displayName: Dagger
+  _description: "Dao \u2014 the Defender's quick, weak melee weapon."
+  _icon: {fileID: 21300000, guid: a04d17ae8ae5941eb848dd083ba5d349, type: 3}
+  _price: 0
+  _rarity: 0
+  _rollWeight: 1
+  _damage: 6
+  _fireRate: 3
+  _energyCost: 0
+  _range: 1.2
+  _knockback: 2
+  _critChance: 0.1
+  _critMultiplier: 2
+  _autoAimRange: 5
+  _shakeOnAttack: 0
+  _arcDegrees: 90
+  _slashFx: {fileID: 5852379604510656609, guid: 30f5d6ba07a3d40bfadba67d6638b165, type: 3}
