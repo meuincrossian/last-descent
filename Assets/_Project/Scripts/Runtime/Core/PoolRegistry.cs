@@ -25,6 +25,7 @@ namespace LastDescent.Core
                 Pools[prefab] = pool;
             }
             var go = pool.Get();
+            while (!go) go = pool.Get(); // instances die with their scene; skip the dead ones
             go.transform.SetPositionAndRotation(position, rotation);
             go.SetActive(true);
             foreach (var p in go.GetComponents<IPooled>()) p.OnTakenFromPool();
@@ -72,6 +73,19 @@ namespace LastDescent.Core
             maxSize: 256);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { Pools.Clear(); PrefabOf.Clear(); _root = null; }
+        private static void ResetStatics()
+        {
+            Pools.Clear(); PrefabOf.Clear(); _root = null;
+            UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= OnSceneUnloaded;
+            UnityEngine.SceneManagement.SceneManager.sceneUnloaded += OnSceneUnloaded;
+        }
+
+        // The [Pools] root lives in the active scene, so its instances are destroyed with it: start fresh.
+        private static void OnSceneUnloaded(UnityEngine.SceneManagement.Scene _)
+        {
+            if (_root) return;
+            Pools.Clear();
+            PrefabOf.Clear();
+        }
     }
 }

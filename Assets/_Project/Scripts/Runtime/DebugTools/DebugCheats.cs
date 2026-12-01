@@ -65,6 +65,9 @@ namespace LastDescent.DebugTools
             foreach (var h in Object.FindObjectsByType<Health>())
             {
                 if (h.Team != Team.Enemy || !h.IsAlive || !h.IsSpawned) continue;
+                // The Guardian and its pylons wait in the boss room all run: only kill them during the fight.
+                bool bossPart = h.GetComponent<LastDescent.Boss.Guardian>() || h.GetComponent<LastDescent.Boss.ArmorPylon>();
+                if (bossPart && !LastDescent.Boss.BossEncounter.IsActive) continue;
                 h.Kill();
                 killed++;
             }
