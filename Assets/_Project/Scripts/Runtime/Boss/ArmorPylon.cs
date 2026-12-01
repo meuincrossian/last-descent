@@ -88,21 +88,23 @@ namespace LastDescent.Boss
             _spawning = true;
         }
 
-        /// <summary>Server: 30 s mark — more minions. IEnemySpawner has no pressure API yet, so this calls
-        /// ServerBegin again; the spawner is expected to treat a repeated BossPylon begin as "escalate".</summary>
+        /// <summary>Server: 30 s mark — raise the spawner's pressure (faster, bigger bursts).</summary>
         public void ServerEscalate()
         {
             if (!IsServer || !IsActive || _spawner == null) return;
-            _spawner.ServerBegin(SpawnerMode.BossPylon, null);
-            _spawning = true;
+            if (!_spawning) { _spawner.ServerBegin(SpawnerMode.BossPylon, null); _spawning = true; }
+            _spawner.ServerSetPressure(1);
         }
 
-        /// <summary>Server: Summon Pulse — an immediate extra wave (same ServerBegin contract as escalation).</summary>
-        public void ServerBurst()
+        /// <summary>Server: Summon Pulse — an immediate extra wave of <paramref name="count"/> minions.</summary>
+        public void ServerBurst(int count = 2)
         {
             if (!IsServer || !IsActive) return;
-            _spawner?.ServerBegin(SpawnerMode.BossPylon, null);
-            _spawning = _spawner != null;
+            if (_spawner != null)
+            {
+                if (!_spawning) { _spawner.ServerBegin(SpawnerMode.BossPylon, null); _spawning = true; }
+                _spawner.ServerBurst(count);
+            }
             PulseClientRpc();
         }
 

@@ -120,6 +120,25 @@ namespace LastDescent.Enemies
             if (_program is BossPylonProgram pylon) pylon.SetLevel(_level);
         }
 
+        /// <inheritdoc/>
+        public void ServerSetPressure(int level)
+        {
+            if (IsServer) SetPressure(level);
+        }
+
+        /// <inheritdoc/>
+        public void ServerBurst(int count)
+        {
+            if (!IsServer || !_running) return;
+            var pool = _bossPylon ? _bossPylon.Pool : null;
+            if (pool == null || pool.Count == 0) return;
+            for (int i = 0; i < count; i++)
+            {
+                var entry = WeightedRandom.Pick(pool, e => e.Weight, _rng);
+                if (entry != null && entry.Enemy) StartCoroutine(SpawnRoutine(entry.Enemy, NextSpawnPosition()));
+            }
+        }
+
         private SpawnProgram CreateProgram(SpawnerMode mode) => mode switch
         {
             SpawnerMode.RoomEncounter when _encounter => RoomEncounterProgram.FromDefinition(_encounter, _rng),

@@ -101,6 +101,10 @@ namespace LastDescent.Core
         void ServerPause(float seconds);
         /// <summary>Server: stop for good; optionally kill what is alive.</summary>
         void ServerStop(bool killAlive);
+        /// <summary>Server: escalate a running spawner (0 = base). Boss pylons use it at the 30 s mark.</summary>
+        void ServerSetPressure(int level);
+        /// <summary>Server: spawn <paramref name="count"/> extra enemies right now (boss Summon Pulse).</summary>
+        void ServerBurst(int count);
     }
 
     /// <summary>Static list of pillars in the scene so Flow can find them by room id.</summary>
