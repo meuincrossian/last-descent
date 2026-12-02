@@ -1,0 +1,275 @@
+using System;
+using System.Threading.Tasks;
+using LastDescent.Core;
+using LastDescent.Net;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace LastDescent.DebugTools
+{
+    /// <summary>
+    /// TEMPORARY start menu (IMGUI) until the real UI lands, modelled on the web prototype's start screen:
+    /// create a room (shows a PIN to send to the friend), join with a PIN, or play with the bot.
+    /// While a host waits for the second player it shows the PIN on top; Esc opens a small panel to leave the room.
+    /// Creates itself after the first scene loads and survives scene reloads; draws nothing during test runs.
+    /// </summary>
+    public class RoomMenu : MonoBehaviour
+    {
+        private const float RefHeight = 900f;
+        private const string Intro =
+            "Hai Dungeon Raider bắt đầu ở hành lang trước cổng chia vai. Ai chạy qua cổng trước là Attacker, " +
+            "người còn lại là Defender. Attacker dọn Phòng Vừa, Phòng Khó rồi tới phòng Boss; Defender giữ hành lang " +
+            "phía sau bằng bẫy. Gom đủ 3 Mảnh Ấn là mở được cổng Boss.";
+        private const string AttackerText =
+            "<b>ATTACKER · NGƯỜI QUA CỔNG TRƯỚC</b>\nKẻ Xung Phong\n\n" +
+            "Giữ chuột trái / Space để đánh, game tự ngắm con gần nhất. 3 ô vũ khí: ô 1 vũ khí thô sơ (miễn phí), " +
+            "ô 2–3 vũ khí xịn tốn năng lượng.\n\n" +
+            "WASD di chuyển · Shift lướt (hồi 4 s)\n1 2 3 chọn vũ khí · R đổi vũ khí · F lựu đạn\nE nhặt / mở rương · H uống máu";
+        private const string DefenderText =
+            "<b>DEFENDER · NGƯỜI Ở LẠI</b>\nNgười Giữ Ải\n\n" +
+            "Giữ hành lang sau lưng Attacker. 3 ô bẫy lấy từ rương thủ hoặc Trader; đặt bẫy trả bằng vàng, mỗi ô có hồi chiêu.\n\n" +
+            "1 vũ khí · 2 3 4 chọn bẫy · chuột trái đặt, chuột phải huỷ\nShift giáp ảo 5 s (hồi 6 s) · T gửi tiếp tế\nE nhặt / mở rương · H uống máu";
+        private const string Rules =
+            "Luật: một người gục thì cả hai cùng thua. Quái rơi vàng, vàng tự bay về người hạ con quái đó. " +
+            "Cả hai: G chuyển 20 vàng. Esc: menu phòng. Cần bàn phím và chuột.";
+
+        private static RoomMenu _instance;
+
+        private SessionService _service;
+        private string _code = "";
+        private string _error = "";
+        private bool _busy, _showGuide = true, _pausePanel;
+        private GUIStyle _title, _small, _body, _card, _button, _field, _banner;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Create()
+        {
+            if (_instance) return;
+            var go = new GameObject(nameof(RoomMenu));
+            DontDestroyOnLoad(go);
+            _instance = go.AddComponent<RoomMenu>();
+        }
+
+        // Command-line automation for smoke checks (two builds on one machine):
+        //   -ld-host -ld-codefile <path>   create a room and write its PIN to the file
+        //   -ld-joinfile <path>            wait for that file, then join with the PIN in it
+        //   -ld-shot <path> [-ld-shotdelay <s>]  save a screenshot after the delay (default 10 s)
+        private string _autoJoinFile, _autoCodeFile, _shotPath;
+        private bool _autoHost, _autoDone, _shotDone, _codeWritten;
+        private float _shotAt = 10f;
+
+        private void Start()
+        {
+            var a = Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length; i++)
+            {
+                string next = i + 1 < a.Length ? a[i + 1] : "";
+                switch (a[i])
+                {
+                    case "-ld-host": _autoHost = true; break;
+                    case "-ld-codefile": _autoCodeFile = next; break;
+                    case "-ld-joinfile": _autoJoinFile = next; break;
+                    case "-ld-shot": _shotPath = next; break;
+                    case "-ld-shotdelay": float.TryParse(next, out _shotAt); break;
+                }
+            }
+        }
+
+        private void RunAutomation()
+        {
+            if (!_service) return;
+            if (!_autoDone && _service.State == SessionState.Offline && Time.realtimeSinceStartup > 2f)
+            {
+                if (_autoHost) { _autoDone = true; Run(_service.CreateSessionAsync()); }
+                else if (!string.IsNullOrEmpty(_autoJoinFile) && System.IO.File.Exists(_autoJoinFile))
+                {
+                    _autoDone = true;
+                    _code = System.IO.File.ReadAllText(_autoJoinFile).Trim();
+                    Run(_service.JoinByCodeAsync(_code));
+                }
+            }
+            if (!_codeWritten && !string.IsNullOrEmpty(_autoCodeFile) && !string.IsNullOrEmpty(_service.JoinCode))
+            {
+                _codeWritten = true;
+                System.IO.File.WriteAllText(_autoCodeFile, _service.JoinCode);
+            }
+            if (!_shotDone && !string.IsNullOrEmpty(_shotPath) && Time.realtimeSinceStartup > _shotAt)
+            {
+                _shotDone = true;
+                ScreenCapture.CaptureScreenshot(_shotPath);
+                Debug.Log($"[LD] RoomMenu: state {_service.State}, players {PlayerRegistry.All.Count}, code '{_service.JoinCode}', error '{_error}'");
+            }
+        }
+
+        private void Update()
+        {
+            Bind(SessionService.Instance);
+            RunAutomation();
+            var kb = Keyboard.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && InRoom) _pausePanel = !_pausePanel;
+            if (!InRoom) _pausePanel = false;
+        }
+
+        private void OnDestroy() => Bind(null);
+
+        // SessionService lives in the scene and is recreated on every reload.
+        private void Bind(SessionService service)
+        {
+            if (service == _service) return;
+            if (_service) _service.Error -= OnError;
+            _service = service;
+            if (_service) _service.Error += OnError;
+        }
+
+        private void OnError(string message) => _error = message;
+
+        private bool InRoom => _service && _service.State is SessionState.Hosting or SessionState.Client or SessionState.Solo;
+
+        private void OnGUI()
+        {
+            if (!_service || IsTestRun()) return;
+            InitStyles();
+            float scale = Screen.height / RefHeight;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = RefHeight;
+
+            switch (_service.State)
+            {
+                case SessionState.Offline:
+                case SessionState.Initializing:
+                case SessionState.Connecting:
+                    DrawStartMenu(w, h);
+                    break;
+                case SessionState.Hosting when PlayerRegistry.All.Count < 2:
+                    DrawWaiting(w);
+                    break;
+            }
+            if (_pausePanel) DrawPausePanel(w, h);
+            GUI.matrix = Matrix4x4.identity;
+        }
+
+        private void DrawStartMenu(float w, float h)
+        {
+            GUI.color = new Color(0f, 0f, 0f, 0.82f);
+            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            float colW = Mathf.Min(1100f, w - 40f), x = (w - colW) * 0.5f;
+            GUILayout.BeginArea(new Rect(x, 30f, colW, h - 60f));
+            GUILayout.Label("PROTOTYPE · TẦNG 1 · MAP ANCIENTDUNGEON", _small);
+            GUILayout.Label("Last Descent", _title);
+            GUILayout.Label(Intro, _body);
+            GUILayout.Space(14f);
+
+            if (_showGuide)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(AttackerText, _card, GUILayout.Width(colW * 0.5f - 6f), GUILayout.Height(230f));
+                GUILayout.Space(12f);
+                GUILayout.Label(DefenderText, _card, GUILayout.Height(230f));
+                GUILayout.EndHorizontal();
+                GUILayout.Space(14f);
+            }
+
+            GUILayout.BeginVertical(_card);
+            GUILayout.Label("<b>CHƠI 2 NGƯỜI · MÃ PIN</b>", _body);
+            GUILayout.Label("Một người tạo phòng rồi gửi mã cho người kia. Cùng mã là chơi chung.", _body);
+            GUILayout.Space(6f);
+
+            GUI.enabled = !_busy && _service.State == SessionState.Offline;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Tạo phòng mới", _button, GUILayout.Width(220f))) Run(_service.CreateSessionAsync());
+            GUILayout.Label("hoặc nhập mã", _body, GUILayout.Width(120f));
+            GUI.SetNextControlName("code");
+            _code = GUILayout.TextField(_code, 12, _field, GUILayout.Width(200f)).ToUpperInvariant();
+            bool enter = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Return
+                         && GUI.GetNameOfFocusedControl() == "code";
+            if (GUILayout.Button("Vào phòng", _button, GUILayout.Width(160f)) || enter) Run(_service.JoinByCodeAsync(_code));
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Chơi với bot", _button, GUILayout.Width(220f)))
+            {
+                _error = "";
+                _service.StartSoloWithBot();
+            }
+            GUI.enabled = true;
+            if (GUILayout.Button(_showGuide ? "Ẩn hướng dẫn" : "Xem lại hướng dẫn", _button, GUILayout.Width(220f)))
+                _showGuide = !_showGuide;
+            GUILayout.EndHorizontal();
+
+            string status = _service.State switch
+            {
+                SessionState.Initializing => "Đang đăng nhập Unity Services…",
+                SessionState.Connecting => "Đang kết nối phòng…",
+                _ => "",
+            };
+            if (status.Length > 0) GUILayout.Label(status, _body);
+            if (_error.Length > 0) GUILayout.Label($"<color=#ff8080>{_error}</color>", _body);
+            GUILayout.EndVertical();
+
+            GUILayout.Space(10f);
+            GUILayout.Label(Rules, _small);
+            GUILayout.EndArea();
+        }
+
+        private void DrawWaiting(float w)
+        {
+            var r = new Rect(w * 0.5f - 330f, 24f, 660f, 120f);
+            GUI.Box(r, GUIContent.none, _banner);
+            GUILayout.BeginArea(new Rect(r.x + 16f, r.y + 10f, r.width - 32f, r.height - 20f));
+            GUILayout.Label($"Mã phòng: <b><size=34>{_service.JoinCode}</size></b>", _body);
+            GUILayout.Label("Gửi mã này cho bạn. Đang chờ người chơi thứ 2… (1/2)", _body);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Sao chép mã", _button, GUILayout.Width(180f))) GUIUtility.systemCopyBuffer = _service.JoinCode;
+            if (GUILayout.Button("Huỷ phòng", _button, GUILayout.Width(180f))) Run(_service.LeaveAsync());
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        private void DrawPausePanel(float w, float h)
+        {
+            var r = new Rect(w * 0.5f - 200f, h * 0.5f - 110f, 400f, 220f);
+            GUI.Box(r, GUIContent.none, _banner);
+            GUILayout.BeginArea(new Rect(r.x + 20f, r.y + 16f, r.width - 40f, r.height - 32f));
+            GUILayout.Label("<b>Menu phòng</b>", _body);
+            if (!string.IsNullOrEmpty(_service.JoinCode)) GUILayout.Label($"Mã phòng: <b>{_service.JoinCode}</b>", _body);
+            GUILayout.Label("Game vẫn chạy khi menu mở.", _small);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Tiếp tục", _button)) _pausePanel = false;
+            if (GUILayout.Button("Rời phòng", _button)) { _pausePanel = false; Run(_service.LeaveAsync()); }
+            GUILayout.EndArea();
+        }
+
+        private async void Run(Task task)
+        {
+            _error = "";
+            _busy = true;
+            try { await task; }
+            catch (Exception e) { _error = e.Message; }
+            finally { _busy = false; }
+        }
+
+        private static bool IsTestRun() => GameObject.Find("Code-based tests runner") != null;
+
+        private void InitStyles()
+        {
+            if (_title != null) return;
+            _title = new GUIStyle(GUI.skin.label) { fontSize = 52, fontStyle = FontStyle.Bold, richText = true };
+            _title.normal.textColor = new Color(1f, 0.85f, 0.45f);
+            _small = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, richText = true };
+            _small.normal.textColor = new Color(0.75f, 0.75f, 0.75f);
+            _body = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true, richText = true };
+            _body.normal.textColor = Color.white;
+            _card = new GUIStyle(GUI.skin.box) { fontSize = 16, wordWrap = true, richText = true, alignment = TextAnchor.UpperLeft, padding = new RectOffset(16, 16, 12, 12) };
+            _card.normal.textColor = Color.white;
+            _button = new GUIStyle(GUI.skin.button) { fontSize = 18, fixedHeight = 42f };
+            _field = new GUIStyle(GUI.skin.textField) { fontSize = 22, fixedHeight = 42f, alignment = TextAnchor.MiddleCenter };
+            _banner = new GUIStyle(GUI.skin.box);
+            var bg = new Texture2D(1, 1);
+            bg.SetPixel(0, 0, new Color(0.08f, 0.07f, 0.1f, 0.94f));
+            bg.Apply();
+            _banner.normal.background = bg;
+        }
+    }
+}

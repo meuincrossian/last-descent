@@ -129,6 +129,9 @@ namespace LastDescent.Boss
         /// <inheritdoc/>
         public override void OnNetworkDespawn()
         {
+            // The fight ends with the Guardian: leaving mid-fight (or a test teardown) must not leave the static
+            // flag set, or the next run treats the idle Guardian as fighting (DebugCheats.KillAllEnemies kills it).
+            BossEncounter.IsActive = false;
             _health.Damaged -= OnDamaged;
             _health.Died -= OnDied;
             _phase.OnValueChanged -= OnPhaseChanged;

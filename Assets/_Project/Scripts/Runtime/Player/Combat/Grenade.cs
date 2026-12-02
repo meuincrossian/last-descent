@@ -38,7 +38,7 @@ namespace LastDescent.Player
             _authoritative = authoritative;
             _team = team;
             _sourceClientId = sourceClientId;
-            Tween.Position(transform, target, def.FlightTime, Ease.Linear).OnComplete(this, g => g.Explode());
+            Tween.Position(transform, target, def.FlightTime, Ease.Linear).OnComplete(this, g => g.Explode(), warnIfTargetDestroyed: false);
             if (_visual) Tween.LocalPositionY(_visual, _hopHeight, def.FlightTime * 0.5f, Ease.OutQuad, 2, CycleMode.Yoyo);
         }
 

@@ -39,7 +39,7 @@ namespace LastDescent.Boss
                 _particles.Play(true);
             }
             float life = _particles ? Mathf.Max(_duration, _particles.main.startLifetime.constantMax) : _duration;
-            Tween.Delay(this, life + 0.05f, fx => PoolRegistry.Release(fx.gameObject));
+            Tween.Delay(this, life + 0.05f, fx => PoolRegistry.Release(fx.gameObject), warnIfTargetDestroyed: false);
         }
     }
 }

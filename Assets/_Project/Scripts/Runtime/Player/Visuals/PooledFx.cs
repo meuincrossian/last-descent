@@ -38,8 +38,8 @@ namespace LastDescent.Player
                 Tween.Alpha(_renderer, 0f, _lifetime, Ease.InQuad);
             }
             // Scale relative to whatever the spawner set right after Get (one frame later).
-            Tween.Delay(this, 0f, fx => Tween.Scale(fx.transform, fx.transform.localScale.x * fx._endScale, fx._lifetime * 0.9f, Ease.OutQuad));
-            Tween.Delay(this, _lifetime, fx => PoolRegistry.Release(fx.gameObject));
+            Tween.Delay(this, 0f, fx => Tween.Scale(fx.transform, fx.transform.localScale.x * fx._endScale, fx._lifetime * 0.9f, Ease.OutQuad), warnIfTargetDestroyed: false);
+            Tween.Delay(this, _lifetime, fx => PoolRegistry.Release(fx.gameObject), warnIfTargetDestroyed: false);
         }
 
         private void OnDisable()

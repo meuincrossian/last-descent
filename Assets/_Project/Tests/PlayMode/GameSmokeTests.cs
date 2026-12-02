@@ -121,7 +121,10 @@ namespace LastDescent.Tests.PlayMode
             {
                 if (Time.realtimeSinceStartup > end)
                     Assert.Fail($"{failure} (phase {RunDirector.Instance?.Phase})");
-                if (killEnemies) DebugCheats.KillAllEnemies();
+                int killed = killEnemies ? DebugCheats.KillAllEnemies() : 0;
+                var g = Object.FindAnyObjectByType<LastDescent.Boss.Guardian>();
+                Debug.Log($"[LD] Smoke: phase {RunDirector.Instance?.Phase}, killed {killed}, boss active {LastDescent.Boss.BossEncounter.IsActive}, " +
+                          (g ? $"guardian alive {g.GetComponent<Health>()?.IsAlive} hp {g.GetComponent<Health>()?.Current} engaged {g.IsEngaged} armor {g.ArmorFraction}" : "no guardian"));
                 yield return new WaitForSeconds(0.75f);
             }
         }
@@ -129,6 +132,7 @@ namespace LastDescent.Tests.PlayMode
         private static IEnumerator WaitUntil(System.Func<bool> condition, float seconds, string failure)
         {
             float end = Time.realtimeSinceStartup + seconds;
+            Debug.Log($"[LD] Smoke: waiting for '{failure}' (frame {Time.frameCount})");
             while (!condition())
             {
                 if (Time.realtimeSinceStartup > end) Assert.Fail(failure);

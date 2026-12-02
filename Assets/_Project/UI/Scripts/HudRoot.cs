@@ -1,0 +1,1050 @@
+using System.Collections.Generic;
+using LastDescent.Boss;
+using LastDescent.Core;
+using LastDescent.Flow;
+using LastDescent.Net;
+using LastDescent.Player;
+using LastDescent.Traps;
+using PrimeTween;
+using TMPro;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.UI;
+using static LastDescent.UI.HudLayout;
+
+namespace LastDescent.UI
+{
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(RectTransform))]
+    public sealed partial class HudRoot : MonoBehaviour
+    {
+        [SerializeField] private TMP_FontAsset font;
+        [SerializeField] private Shader bitmapShader;
+        [SerializeField] private Sprite shardBag, reviveRing, warningVignette;
+        private TMP_FontAsset _bitmapFont;
+        [SerializeField] private InputActionAsset inputActions;
+        [SerializeField] private Sprite healthFrame, mapFrame, emptyPotion, goldIcon;
+        [SerializeField] private Sprite idleSlot, activeSlot, skillSlot, unavailableSlot;
+        [SerializeField] private Sprite[] portraits, shards, emptyShards, shardEffects;
+
+        private Canvas _canvas;
+        private RectTransform _static, _dynamic, _popups;
+        private PlayerAvatar _local, _partner;
+        private HudPlayerRow _localRow, _partnerRow;
+        private PlayerInputReader _input;
+        private WeaponHolder _weapons;
+        private TrapPlacer _traps;
+        private Interactor _interactor;
+        private Wallet _wallet;
+        private PlayerMotor _motor;
+        private float _dodgeReadyAt, _dodgeDuration;
+        private int _visibleWeaponCount;
+        private RunDirector _run;
+        private RoundPhase _phase;
+        private string _potionBinding, _swapBinding;
+        private TextMeshProUGUI _gold, _prompt, _resourceText, _objective, _warning, _notice;
+        private Meter _energyMeter, _coreMeter;
+        private string _resourceTitle;
+        private float _resourceAmount, _resourceMax;
+        private RectTransform _equipment;
+        private readonly List<EquipmentSlot> _slots = new();
+        private Image[] _shardImages;
+        private Image _bagImage;
+        private Guardian _guardian;
+        private SealCore _sealCore;
+        private float _nextScan;
+        private bool _lowHealth;
+        private Tween _goldTween;
+        private float _shownGold;
+        private int _lastGold;
+
+        private const string GameScenePath = "Assets/_Project/Scenes/Game.unity";
+        private const string HudPrefabResource = "LastDescent/HUD";
+        private const string HudPrefabAssetPath =
+            "Assets/_Project/UI/Prefabs/Resources/LastDescent/HUD.prefab";
+        private static bool _reportedPrefabFailure;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterSceneLoader()
+        {
+            _reportedPrefabFailure = false;
+            SceneManager.sceneLoaded -= InstallForGameScene;
+            SceneManager.sceneLoaded += InstallForGameScene;
+            GameEvents.LocalPlayerSpawned -= EnsureHudForLocalPlayer;
+            GameEvents.LocalPlayerSpawned += EnsureHudForLocalPlayer;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void InstallForInitiallyLoadedScenes()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+                EnsureHud(SceneManager.GetSceneAt(i));
+        }
+
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterEditorPlayModeHook()
+        {
+            UnityEditor.EditorApplication.playModeStateChanged -= OnEditorPlayModeChanged;
+            UnityEditor.EditorApplication.playModeStateChanged += OnEditorPlayModeChanged;
+        }
+
+        private static void OnEditorPlayModeChanged(UnityEditor.PlayModeStateChange state)
+        {
+            if (state != UnityEditor.PlayModeStateChange.EnteredPlayMode) return;
+            UnityEditor.EditorApplication.delayCall -= CheckEditorPlayModeHud;
+            UnityEditor.EditorApplication.delayCall += CheckEditorPlayModeHud;
+        }
+
+        private static void CheckEditorPlayModeHud()
+        {
+            if (UnityEditor.EditorApplication.isPlaying)
+                InstallForInitiallyLoadedScenes();
+        }
+
+        [UnityEditor.MenuItem("LastDescent/UI/Install HUD in Play Mode")]
+        private static void InstallHudFromEditorMenu()
+        {
+            if (!UnityEditor.EditorApplication.isPlaying)
+            {
+                Debug.LogWarning("[HUD] Enter Play Mode in the Game scene first.");
+                return;
+            }
+
+            var scene = SceneManager.GetActiveScene();
+            if (!IsGameScene(scene))
+            {
+                Debug.LogWarning($"[HUD] Active scene is '{scene.path}'. Open {GameScenePath} to install the HUD.");
+                return;
+            }
+
+            _reportedPrefabFailure = false;
+            EnsureHud(scene);
+        }
+#endif
+
+        private static void InstallForGameScene(Scene scene, LoadSceneMode mode)
+            => EnsureHud(scene);
+
+        private static void EnsureHudForLocalPlayer(GameObject player)
+        {
+            if (player && player.TryGetComponent<PlayerAvatar>(out var avatar) && avatar.IsDriver && !avatar.IsBot)
+                EnsureHud(player.scene);
+        }
+
+        private static bool IsGameScene(Scene scene) =>
+            scene.IsValid() && scene.isLoaded &&
+            string.Equals(scene.path, GameScenePath, System.StringComparison.OrdinalIgnoreCase);
+
+        private static void EnsureHud(Scene scene)
+        {
+            if (!IsGameScene(scene)) return;
+
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var hud in root.GetComponentsInChildren<HudRoot>())
+                    if (hud.isActiveAndEnabled) return;
+
+            var prefab = Resources.Load<GameObject>(HudPrefabResource);
+#if UNITY_EDITOR
+            if (!prefab)
+                prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabAssetPath);
+#endif
+            if (!prefab || !prefab.activeSelf || !prefab.TryGetComponent<HudRoot>(out var prefabHud) || !prefabHud.enabled)
+            {
+                if (!_reportedPrefabFailure)
+                {
+                    _reportedPrefabFailure = true;
+                    Debug.LogError(!prefab
+                        ? $"[HUD] Could not load the prefab at {HudPrefabAssetPath}."
+                        : $"[HUD] The prefab at {HudPrefabAssetPath} is inactive or lacks an enabled HudRoot.", prefab);
+                }
+                return;
+            }
+
+            var instance = Instantiate(prefab);
+            instance.name = prefab.name;
+            if (instance.gameObject.scene != scene)
+                SceneManager.MoveGameObjectToScene(instance.gameObject, scene);
+#if UNITY_EDITOR
+            Debug.Log($"[HUD] Installed in {scene.path}.", instance);
+#endif
+        }
+
+        private void Awake()
+        {
+            SetupFont();
+            _canvas = gameObject.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.pixelPerfect = true;
+            _canvas.sortingOrder = 10;
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = .5f;
+
+            _static = Layer(transform, "HUD_Static");
+            _dynamic = Layer(transform, "HUD_Dynamic");
+            _popups = Layer(transform, "HUD_Popups");
+            Picture(_static, "Health Backdrop", TopLeft, 249, -104, 428, 138, Ink);
+            Panel(_static, "Health Frame", TopLeft, 249, -104, 450, 160, healthFrame);
+            var health = Box(_dynamic, "Player Health", TopLeft, 249, -104, 450, 160);
+            _localRow = new HudPlayerRow(health, font, portraits, emptyPotion, reviveRing, true);
+            _partnerRow = new HudPlayerRow(health, font, portraits, emptyPotion, reviveRing, false);
+
+            Picture(_static, "Map Backdrop", TopRight, -219, -94, 372, 124, Ink);
+            Picture(_static, "Inventory Backdrop", TopRight, -219, -194, 372, 40, Ink);
+            Panel(_static, "Map Frame", TopRight, -219, -94, 390, 140, mapFrame);
+            Panel(_static, "Inventory Frame", TopRight, -219, -194, 390, 48, mapFrame);
+            var coin = Picture(_dynamic, "Gold Icon", TopRight, -390, -194, 20, 20, Color.white, goldIcon);
+            coin.enabled = goldIcon;
+            coin.preserveAspect = true;
+            _gold = Text(_dynamic, "Wallet", TopRight, -335, -194, 82, 44, 11);
+            _bagImage = Picture(_dynamic, "Shard Bag", TopRight, -274, -194, 26, 28, Color.white, shardBag);
+            _bagImage.preserveAspect = true;
+            _shardImages = new Image[4];
+            for (int i = 0; i < _shardImages.Length; i++)
+            {
+                _shardImages[i] = Picture(_dynamic, $"Shard {i + 1}", TopRight, -231 + i * 52, -194, 40, 40,
+                    Color.white);
+                _shardImages[i].preserveAspect = true;
+            }
+
+            _equipment = Box(_dynamic, "Equipment", Bottom, 0, 82, 0, 0);
+            _energyMeter = new Meter(_dynamic, "Energy", Bottom, 0, 30, 350, 12, new Color32(148,64,221,255));
+            _coreMeter = new Meter(_dynamic, "Seal Core", Bottom, 0, 30, 380, 12, new Color32(230,164,91,255));
+            _resourceText = Text(_dynamic, "Resource Value", Bottom, 0, 51, 380, 18, 10);
+            _prompt = Text(_dynamic, "Interact", Bottom, 0, 141, 840, 32, 13);
+            _objective = Text(_dynamic, "Objective", Top, 0, -27, 880, 24, 9);
+            _potionBinding = Binding("UsePotion");
+            _swapBinding = Binding("SwapWeapon");
+            BuildMap();
+            BuildPopups();
+            SetVisible(false);
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.LocalPlayerSpawned += LocalSpawned;
+            PlayerRegistry.Added += RegistryChanged;
+            PlayerRegistry.Removed += RegistryChanged;
+            GameEvents.PhaseChanged += PhaseChanged;
+            GameEvents.RoleAssigned += RoleAssigned;
+            GameEvents.SealCoreChanged += SealCoreChanged;
+            ListenForBoss(true);
+            GameEvents.ShardCollected += ShardCollected;
+            GameEvents.Notify += Notify;
+            GameEvents.PlayerDowned += PlayerDowned;
+            GameEvents.ReviveProgress += ReviveProgress;
+            GameEvents.RunEnded += RunEnded;
+            FindPlayers();
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.LocalPlayerSpawned -= LocalSpawned;
+            PlayerRegistry.Added -= RegistryChanged;
+            PlayerRegistry.Removed -= RegistryChanged;
+            GameEvents.PhaseChanged -= PhaseChanged;
+            GameEvents.RoleAssigned -= RoleAssigned;
+            GameEvents.SealCoreChanged -= SealCoreChanged;
+            ListenForBoss(false);
+            GameEvents.ShardCollected -= ShardCollected;
+            GameEvents.Notify -= Notify;
+            GameEvents.PlayerDowned -= PlayerDowned;
+            GameEvents.ReviveProgress -= ReviveProgress;
+            GameEvents.RunEnded -= RunEnded;
+            BindLocal(null);
+            BindPartner(null);
+            BindRun(null);
+            ClearEnemyBars();
+        }
+
+        private void LocalSpawned(GameObject player)
+        {
+            if (player.TryGetComponent(out PlayerAvatar avatar)) BindLocal(avatar);
+            FindPlayers();
+        }
+
+        private void RegistryChanged(IPlayerAvatar avatar) => FindPlayers();
+
+        private void FindPlayers()
+        {
+            PlayerAvatar local = null;
+            PlayerAvatar partner = null;
+            foreach (var entry in PlayerRegistry.All)
+            {
+                if (entry is not PlayerAvatar player || !player) continue;
+                if (player.IsDriver && !player.IsBot) local = player;
+                else if (!partner) partner = player;
+            }
+
+            BindLocal(local);
+            BindPartner(local ? partner : null);
+        }
+
+        private void BindPartner(PlayerAvatar avatar)
+        {
+            if (ReferenceEquals(_partner, avatar)) return;
+            _partner = avatar;
+            _partnerRow.Bind(avatar);
+        }
+
+        private void BindLocal(PlayerAvatar avatar)
+        {
+            if (ReferenceEquals(_local, avatar)) return;
+            if (_local)
+            {
+                _local.RoleChanged -= LocalRoleChanged;
+                if (_local.Health) _local.Health.Changed -= LocalHealthChanged;
+            }
+            _lowHealth = false;
+            if (_input) _input.PausePressed -= ToggleMenu;
+            if (_weapons)
+            {
+                _weapons.WeaponsChanged -= WeaponsChanged;
+                _weapons.EnergyChanged -= EnergyChanged;
+            }
+            if (_wallet) _wallet.Changed -= WalletChanged;
+            if (_motor) _motor.DodgeStarted -= DodgeStarted;
+            _dodgeReadyAt = _dodgeDuration = 0;
+            if (_traps)
+            {
+                _traps.SelectedSlotChanged -= TrapSelected;
+                _traps.PlacementValidityChanged -= PlacementChanged;
+                _traps.ActionResult -= TrapResult;
+                _traps.TrapsChanged -= TrapsChanged;
+            }
+            if (_interactor) _interactor.PromptChanged -= SetPrompt;
+            HudPlayerRow.Stop(ref _goldTween);
+            ResetPopups();
+
+            _local = avatar;
+            _localRow.Bind(avatar);
+            _input = avatar ? avatar.GetComponent<PlayerInputReader>() : null;
+            _weapons = avatar ? avatar.GetComponent<WeaponHolder>() : null;
+            _traps = avatar ? avatar.GetComponent<TrapPlacer>() : null;
+            _interactor = avatar ? avatar.GetComponent<Interactor>() : null;
+            _wallet = avatar ? avatar.Wallet : null;
+            _motor = avatar ? avatar.GetComponent<PlayerMotor>() : null;
+            _nextScan = 0;
+            SetVisible(avatar);
+            if (!avatar)
+            {
+                ClearEnemyBars();
+                BindGuardian(null);
+                _sealCore = null;
+                return;
+            }
+
+            avatar.RoleChanged += LocalRoleChanged;
+            if (avatar.Health)
+            {
+                avatar.Health.Changed += LocalHealthChanged;
+                LocalHealthChanged(avatar.Health.Current, avatar.Health.Max);
+            }
+            if (_input) _input.PausePressed += ToggleMenu;
+            if (_weapons)
+            {
+                _weapons.WeaponsChanged += WeaponsChanged;
+                _weapons.EnergyChanged += EnergyChanged;
+            }
+            if (_wallet) _wallet.Changed += WalletChanged;
+            if (_motor) _motor.DodgeStarted += DodgeStarted;
+            if (_traps)
+            {
+                _traps.SelectedSlotChanged += TrapSelected;
+                _traps.PlacementValidityChanged += PlacementChanged;
+                _traps.ActionResult += TrapResult;
+                _traps.TrapsChanged += TrapsChanged;
+            }
+            if (_interactor) _interactor.PromptChanged += SetPrompt;
+
+            _lastGold = _wallet ? _wallet.Get(Currency.Gold) : 0;
+            SetGold(_lastGold);
+            SetPrompt(_interactor ? _interactor.Current?.Prompt : null);
+            BindRun(RunDirector.Instance);
+            SyncPhase();
+            BuildEquipment();
+            RefreshResource();
+            RefreshShards();
+        }
+
+        private void SetVisible(bool visible)
+        {
+            _canvas.enabled = visible;
+            _static.gameObject.SetActive(visible);
+            _dynamic.gameObject.SetActive(visible);
+            _popups.gameObject.SetActive(visible);
+        }
+
+        private void LocalRoleChanged(PlayerRole role)
+        {
+            BuildEquipment();
+            SetGold(_shownGold);
+            SetObjective(_run ? _run.GuideStep : GuideStep.None);
+            RefreshResource();
+        }
+
+        private void LocalHealthChanged(float current, float max) =>
+            _lowHealth = current > 0 && max > 0 && current / max < .1f;
+
+        private void RoleAssigned(GameObject player, PlayerRole role)
+        {
+            if (_local && player == _local.gameObject && role != PlayerRole.None) ShowRole(role);
+        }
+
+        private void BindRun(RunDirector run)
+        {
+            if (ReferenceEquals(_run, run)) return;
+            if (_run) _run.GuideStepChanged -= SetObjective;
+            _run = run;
+            if (_run) _run.GuideStepChanged += SetObjective;
+            SyncPhase();
+            RefreshShards();
+        }
+
+        private void SyncPhase()
+        {
+            _phase = _run ? _run.Phase : RoundPhase.Lobby;
+            SetObjective(_run ? _run.GuideStep : GuideStep.None);
+            if (_local && _phase == RoundPhase.Round4Boss && !_bossStarted)
+            {
+                BindGuardian(FindAnyObjectByType<Guardian>());
+                _bossStarted = _guardian && _guardian.IsEngaged;
+            }
+            if (_local && _phase is RoundPhase.Victory or RoundPhase.Defeat)
+                RunEnded(_phase == RoundPhase.Victory);
+        }
+
+        private void PhaseChanged(RoundPhase previous, RoundPhase current)
+        {
+            _phase = current;
+            if (current != RoundPhase.Round4Boss)
+            {
+                _bossStarted = _bossFinished = false;
+                _activePylons = -1;
+                _bossDeathUntil = 0;
+                BindGuardian(null);
+            }
+            _sealCore = null;
+            _nextScan = 0;
+            if (!_local) return;
+            RefreshResource();
+            string banner = current switch
+            {
+                RoundPhase.Round1Easy => "ROUND 1\nEASY",
+                RoundPhase.Round2Medium => "ROUND 2\nMEDIUM",
+                RoundPhase.Round3Hard => "ROUND 3\nHARD",
+                RoundPhase.Round4Boss => "ROUND 4\nBOSS",
+                _ => ""
+            };
+            if (banner.Length > 0) ShowBanner(banner);
+            if (current == RoundPhase.Trader)
+                _traderUntil = Time.unscaledTime + 4;
+        }
+
+        private void SetObjective(GuideStep step)
+        {
+            var role = _local ? _local.Role : PlayerRole.None;
+            _objective.text = step switch
+            {
+                GuideStep.ToSplitGate => "RUN THROUGH THE GATE",
+                GuideStep.DefendCorridor2 or GuideStep.DefendCorridor3 when role == PlayerRole.Defender =>
+                    "PROTECT THE SEAL CORE",
+                GuideStep.DefendCorridor2 or GuideStep.DefendCorridor3 when role == PlayerRole.Attacker =>
+                    "DEFEAT MONSTERS AND COLLECT FRAGMENTS",
+                GuideStep.AttackerToRoom4 when role == PlayerRole.Attacker => "ADVANCE TO THE NEXT ROOM",
+                GuideStep.ToTrader => "REGROUP AT THE TRADER",
+                GuideStep.ToBossGate => "REACH THE BOSS GATE",
+                _ => ""
+            };
+        }
+
+        private void Update()
+        {
+            if (!_local) return;
+            BindRun(RunDirector.Instance);
+            if (Time.unscaledTime >= _nextScan)
+            {
+                _nextScan = Time.unscaledTime + .25f;
+                ScanWorld();
+                UpdateMapPlayers();
+                RefreshResource();
+                RefreshShards();
+            }
+            RefreshDodge();
+            RefreshTrapCooldowns();
+            UpdateBossAndWarning();
+            UpdatePopups();
+        }
+
+        private void PlayerDowned(GameObject player)
+        {
+            if (_local && _local.gameObject == player) _localRow.SetDown();
+            if (_partner && _partner.gameObject == player) _partnerRow.SetDown();
+        }
+
+        private void ReviveProgress(GameObject player, float progress)
+        {
+            if (_local && _local.gameObject == player) _localRow.Revive(progress);
+            if (_partner && _partner.gameObject == player) _partnerRow.Revive(progress);
+        }
+
+        private void SetPrompt(string prompt)
+        {
+            string key = Binding("Interact");
+            _prompt.text = string.IsNullOrEmpty(prompt) || key.Length == 0 ? prompt ?? "" : $"[{key}]  {prompt}";
+        }
+
+        private void WalletChanged(Currency currency, int value, int difference)
+        {
+            if (!_wallet) return;
+            if (currency != Currency.Gold)
+            {
+                SetGold(_shownGold);
+                RefreshEquipment();
+                return;
+            }
+            int gold = _wallet.Get(Currency.Gold);
+            HudPlayerRow.Stop(ref _goldTween);
+            if (gold > _lastGold)
+                _goldTween = Tween.Custom(_shownGold, gold, .32f, SetGold, useUnscaledTime: true);
+            else SetGold(gold);
+            _lastGold = gold;
+            RefreshEquipment();
+        }
+
+        private void SetGold(float gold)
+        {
+            _shownGold = gold;
+            int displayed = Mathf.RoundToInt(gold);
+            _gold.text = $"GOLD {displayed}"; // Scrap is retired: traps are paid with gold.
+        }
+
+        private void WeaponsChanged()
+        {
+            if (WeaponCount() != _visibleWeaponCount) BuildEquipment();
+            else RefreshEquipment();
+        }
+
+        private int WeaponCount()
+        {
+            if (!_weapons || !_local) return 0;
+            if (_local.Role == PlayerRole.Attacker) return WeaponHolder.SlotCount;
+            for (int i = WeaponHolder.SlotCount - 1; i > 0; i--)
+                if (_weapons.GetWeapon(i) != null) return i + 1;
+            return 1;
+        }
+
+        private void EnergyChanged(int current, int max)
+        {
+            RefreshEquipment();
+            RefreshResource();
+        }
+
+        private void SealCoreChanged(float current, float max)
+        {
+            if (!_local || _local.Role != PlayerRole.Defender) return;
+            FindActiveCore();
+            RefreshResource();
+        }
+
+        private void DodgeStarted()
+        {
+            _dodgeDuration = _motor && _motor.Settings ? _motor.Settings.DodgeCooldown : 0;
+            _dodgeReadyAt = Time.time + _dodgeDuration;
+        }
+
+        // Shift skill of the current role (Dash for the Attacker, Armor for the Defender), via IPlayerSkill.
+        private IPlayerSkill CurrentSkill()
+        {
+            if (!_local) return null;
+            foreach (var skill in _local.GetComponents<IPlayerSkill>())
+                if (skill.IsCurrent) return skill;
+            return null;
+        }
+
+        private void RefreshDodge()
+        {
+            if (_slots.Count == 0) return;
+            var slot = _slots[0];
+            var skill = CurrentSkill();
+            float remaining = skill != null ? skill.CooldownRemaining : Mathf.Max(0, _dodgeReadyAt - Time.time);
+            float duration = skill != null ? skill.CooldownDuration : _dodgeDuration;
+            bool cooling = duration > 0 && remaining > 0;
+            string label = skill != null ? skill.SkillName.ToUpperInvariant() : "DODGE";
+            if (slot.Detail.text != label) slot.Detail.text = label;
+            slot.Cooldown.enabled = cooling && reviveRing;
+            if (cooling)
+                slot.Cooldown.fillAmount = Mathf.Ceil(remaining / duration * 48) / 48;
+            string value = cooling ? Mathf.CeilToInt(remaining).ToString() : "";
+            if (slot.Timer.text != value) slot.Timer.text = value;
+        }
+        private void TrapSelected(int slot, TrapDefinition definition) => RefreshEquipment();
+
+        private void PlacementChanged(bool valid, BuildResult result)
+        {
+            if (!_local || _local.Role != PlayerRole.Defender || !_traps || !_traps.Selected) return;
+            int index = _visibleWeaponCount + _traps.SelectedSlot;
+            if (index <= _visibleWeaponCount || index >= _slots.Count) return;
+
+            int trap = _traps.SelectedSlot - 2;
+            bool blocked = !valid || (_wallet && _wallet.Get(Currency.Gold) < _traps.Selected.Price)
+                           || _traps.CooldownRemaining(trap) > 0f;
+            SetSlotFrame(_slots[index], true, blocked);
+        }
+
+        private void TrapResult(TrapPlacer.BuildAction action, BuildResult result)
+        {
+            if (result == BuildResult.NotEnoughScrap) Notify("NOT ENOUGH GOLD", 1.5f);
+        }
+
+        private void TrapsChanged()
+        {
+            if (_local && _local.Role == PlayerRole.Defender && _slots.Count != 1 + _visibleWeaponCount + TrapPlacer.TrapSlotCount)
+                BuildEquipment();
+            else RefreshEquipment();
+        }
+
+        // Per-slot placement cooldown, shown like the skill cooldown.
+        private void RefreshTrapCooldowns()
+        {
+            if (!_traps || !_local || _local.Role != PlayerRole.Defender) return;
+            for (int t = 0; t < TrapPlacer.TrapSlotCount; t++)
+            {
+                int i = 1 + _visibleWeaponCount + t;
+                if (i >= _slots.Count) return;
+                var slot = _slots[i];
+                float remaining = _traps.CooldownRemaining(t), duration = _traps.CooldownDuration(t);
+                bool cooling = duration > 0f && remaining > 0f;
+                slot.Cooldown.enabled = cooling && reviveRing;
+                if (cooling) slot.Cooldown.fillAmount = Mathf.Ceil(remaining / duration * 48) / 48;
+                string value = cooling ? Mathf.CeilToInt(remaining).ToString() : "";
+                if (slot.Timer.text != value) slot.Timer.text = value;
+            }
+        }
+
+        private void BuildEquipment()
+        {
+            foreach (var slot in _slots)
+            {
+                slot.Frame.gameObject.SetActive(false);
+                Destroy(slot.Frame.gameObject);
+            }
+            _slots.Clear();
+            var role = _local.Role;
+            int trapCount = role == PlayerRole.Defender && _traps ? TrapPlacer.TrapSlotCount : 0;
+            int weaponCount = _visibleWeaponCount = WeaponCount();
+            int count = 1 + weaponCount + trapCount;
+            for (int i = 0; i < count; i++)
+            {
+                var frame = Picture(_equipment, $"Equipment {i}", Center, (i - (count - 1) * .5f) * 64, 0,
+                    56, 56, Ink);
+                var icon = Picture(frame.transform, "Icon", Center, 0, 0, 32, 32, Color.white);
+                icon.preserveAspect = true;
+                var key = Label(frame.transform, font, "Key", Center, 0, 19, 50, 13, 9, TextAlignmentOptions.Left);
+                key.textWrappingMode = TextWrappingModes.NoWrap;
+                var detail = Text(frame.transform, "Detail", Center, 0, -19, 53, 13, 8);
+                var cooldown = Radial(frame.transform, "Cooldown", Center, 0, 0, 30, reviveRing, Cyan);
+                var timer = Text(frame.transform, "Cooldown Seconds", Center, 0, 0, 38, 14, 10);
+                _slots.Add(new EquipmentSlot(frame, icon, key, detail, cooldown, timer));
+            }
+            RefreshEquipment();
+        }
+
+        private void RefreshEquipment()
+        {
+            if (!_local || _slots.Count == 0) return;
+            Frame(_slots[0].Frame, skillSlot, new Color32(0,87,173,255));
+            _slots[0].Key.text = Binding("Dodge");
+            _slots[0].Icon.enabled = false;
+            _slots[0].Detail.text = CurrentSkill()?.SkillName.ToUpperInvariant() ?? "DODGE";
+
+            int weaponCount = _visibleWeaponCount;
+            for (int i = 0; i < weaponCount; i++)
+            {
+                var definition = _weapons.GetWeapon(i)?.Definition;
+                string key = i == 1 ? _swapBinding : "";
+                SetSlot(_slots[i + 1], key, definition ? definition.Icon : null, "",
+                    _weapons.ActiveSlot == i, definition && definition.EnergyCost > _weapons.Energy);
+            }
+
+
+            for (int i = 1 + weaponCount; i < _slots.Count; i++)
+            {
+                int trapIndex = i - 1 - weaponCount;
+                var definition = _traps.GetTrap(trapIndex); // trap slots are keys 2-4 (key 1 = weapon)
+                bool selected = _traps.SelectedSlot == trapIndex + 2;
+                bool blocked = definition && ((_wallet && _wallet.Get(Currency.Gold) < definition.Price)
+                    || _traps.CooldownRemaining(trapIndex) > 0f || (selected && _traps.Preview != BuildResult.Ok));
+                SetSlot(_slots[i], Binding("SelectSlot", trapIndex + 1), definition ? definition.Icon : null,
+                    definition ? $"{definition.Price} G" : "", selected, blocked);
+            }
+        }
+
+        private void SetSlot(EquipmentSlot slot, string key, Sprite icon, string detail, bool selected, bool blocked)
+        {
+            SetSlotFrame(slot, selected, blocked);
+            slot.Key.text = key;
+            slot.Detail.text = detail;
+            slot.Icon.sprite = icon;
+            slot.Icon.enabled = icon;
+        }
+
+        private void SetSlotFrame(EquipmentSlot slot, bool selected, bool blocked)
+        {
+            var sprite = blocked ? unavailableSlot : selected ? activeSlot : idleSlot;
+            Color fallback = blocked ? Red : selected ? new Color32(230,161,0,255) : new Color32(84,84,84,255);
+            if (slot.Frame.sprite != sprite || slot.Frame.color != (sprite ? Color.white : fallback))
+                Frame(slot.Frame, sprite, fallback);
+        }
+
+        private void RefreshResource()
+        {
+            bool energy = _local && _local.Role == PlayerRole.Attacker && _weapons;
+            bool core = _local && _local.Role == PlayerRole.Defender && _sealCore && _sealCore.IsActive && _sealCore.Health
+                && _phase is RoundPhase.Round2Medium or RoundPhase.Round3Hard;
+            _energyMeter.Rect.gameObject.SetActive(energy);
+            _coreMeter.Rect.gameObject.SetActive(core);
+            _resourceText.enabled = energy || core;
+            if (energy)
+                SetResource(_energyMeter, "ENERGY", _weapons.Energy, _weapons.MaxEnergy);
+            if (core)
+                SetResource(_coreMeter, "REMAINING", _sealCore.Health.Current, _sealCore.Health.Max);
+        }
+
+        private void SetResource(Meter meter, string title, float amount, float max)
+        {
+            if (_resourceTitle == title && _resourceAmount == amount && _resourceMax == max) return;
+            meter.Set(max > 0 ? amount / max : 0);
+            _resourceTitle = title;
+            _resourceAmount = amount;
+            _resourceMax = max;
+            _resourceText.text = $"{title}  {amount:0}/{max:0}";
+        }
+
+        private void SetupFont()
+        {
+            if (!font || !font.sourceFontFile || !bitmapShader || !bitmapShader.isSupported) return;
+            _bitmapFont = TMP_FontAsset.CreateFontAsset(font.sourceFontFile, 16, 2, GlyphRenderMode.RASTER_HINTED,
+                1024, 1024, AtlasPopulationMode.Dynamic, false);
+            if (!_bitmapFont) return;
+            _bitmapFont.TryAddCharacters(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
+                + "abcdefghijklmnopqrstuvwxyz{|}~\u2022\u2014");
+            _bitmapFont.atlasTexture.filterMode = FilterMode.Point;
+            font = _bitmapFont;
+        }
+
+        private string Binding(string actionName, int keyboardIndex = 0)
+        {
+            var action = inputActions ? inputActions.FindAction($"Player/{actionName}") : null;
+            if (action == null) return "";
+            for (int i = 0; i < action.bindings.Count; i++)
+            {
+                var path = action.bindings[i].effectivePath;
+                if (path == null || (!path.StartsWith("<Keyboard>") && !path.StartsWith("<Mouse>"))) continue;
+                if (keyboardIndex-- == 0)
+                    return action.GetBindingDisplayString(i).ToUpperInvariant();
+            }
+            return "";
+        }
+
+        private TextMeshProUGUI Text(Transform parent, string name, Vector2 anchor,
+            float x, float y, float w, float h, float size) =>
+            Label(parent, font, name, anchor, x, y, w, h, size, TextAlignmentOptions.Center);
+
+        private Image Panel(Transform parent, string name, Vector2 anchor,
+            float x, float y, float w, float h, Sprite sprite = null)
+        {
+            var panel = Picture(parent, name, anchor, x, y, w, h, Ink);
+            Frame(panel, sprite, Ink);
+            return panel;
+        }
+
+        private sealed class EquipmentSlot
+        {
+            internal readonly Image Frame, Icon, Cooldown;
+            internal readonly TextMeshProUGUI Key, Detail, Timer;
+
+            internal EquipmentSlot(Image frame, Image icon, TextMeshProUGUI key, TextMeshProUGUI detail, Image cooldown, TextMeshProUGUI timer)
+            {
+                Cooldown = cooldown;
+                Timer = timer;
+                Frame = frame;
+                Icon = icon;
+                Key = key;
+                Detail = detail;
+            }
+        }
+    }
+
+    internal static class HudLayout
+    {
+        internal static readonly Vector2 TopLeft = new(0, 1);
+        internal static readonly Vector2 TopRight = Vector2.one;
+        internal static readonly Vector2 Top = new(.5f, 1);
+        internal static readonly Vector2 Bottom = new(.5f, 0);
+        internal static readonly Vector2 Center = new(.5f, .5f);
+        internal static readonly Color Ink = new(.04f, .04f, .08f, .92f);
+        internal static readonly Color Gold = new Color32(255,189,89,255);
+        internal static readonly Color Red = new Color32(255,49,49,255);
+        internal static readonly Color Cyan = new Color32(92,225,230,255);
+        internal static readonly Color Grey = new Color32(199,189,197,255);
+
+        internal static RectTransform Box(Transform parent, string name, Vector2 anchor,
+            float x, float y, float width, float height)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.sizeDelta = new Vector2(width, height);
+            rect.anchoredPosition = new Vector2(x, y);
+            return rect;
+        }
+
+        internal static RectTransform Layer(Transform parent, string name)
+        {
+            var rect = Box(parent, name, Center, 0, 0, 0, 0);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.gameObject.AddComponent<Canvas>();
+            return rect;
+        }
+
+        internal static Image Picture(Transform parent, string name, Vector2 anchor, float x, float y,
+            float width, float height, Color color, Sprite sprite = null)
+        {
+            var image = Box(parent, name, anchor, x, y, width, height).gameObject.AddComponent<Image>();
+            image.raycastTarget = false;
+            image.sprite = sprite;
+            image.color = color;
+            return image;
+        }
+
+        internal static Image Radial(Transform parent, string name, Vector2 anchor, float x, float y,
+            float size, Sprite sprite, Color color)
+        {
+            var image = Picture(parent, name, anchor, x, y, size, size, color, sprite);
+            image.type = Image.Type.Filled;
+            image.fillMethod = Image.FillMethod.Radial360;
+            image.fillOrigin = (int)Image.Origin360.Top;
+            image.enabled = false;
+            return image;
+        }
+
+        internal static void Frame(Image image, Sprite sprite, Color fallback)
+        {
+            image.sprite = sprite;
+            image.type = sprite && sprite.border.sqrMagnitude > 0 ? Image.Type.Sliced : Image.Type.Simple;
+            image.color = sprite ? Color.white : fallback;
+            if (image.type == Image.Type.Sliced)
+            {
+                var size = image.rectTransform.sizeDelta;
+                image.pixelsPerUnitMultiplier = Mathf.Max(1,
+                    sprite.rect.width / size.x, sprite.rect.height / size.y);
+            }
+        }
+
+        internal static TextMeshProUGUI Label(Transform parent, TMP_FontAsset font, string name, Vector2 anchor,
+            float x, float y, float width, float height, float size, TextAlignmentOptions alignment)
+        {
+            var label = Box(parent, name, anchor, x, y, width, height).gameObject.AddComponent<TextMeshProUGUI>();
+            if (font) label.font = font;
+            label.fontSize = size;
+            label.alignment = alignment;
+            label.raycastTarget = false;
+            label.richText = false;
+            return label;
+        }
+
+        internal sealed class Meter
+        {
+            private readonly Image _fill;
+            private readonly float _width;
+            internal readonly RectTransform Rect;
+
+            internal Meter(Transform parent, string name, Vector2 anchor, float x, float y, float width,
+                float height, Color color)
+            {
+                _width = width;
+                Rect = Picture(parent, name, anchor, x, y, width, height, Ink).rectTransform;
+                _fill = Picture(Rect, "Fill", new Vector2(0, .5f), 0, 0, 0, height, color);
+                _fill.rectTransform.pivot = new Vector2(0, .5f);
+            }
+
+            internal Color Color { set => _fill.color = value; }
+            internal void Set(float fraction) => _fill.rectTransform.SetSizeWithCurrentAnchors(
+                RectTransform.Axis.Horizontal, _width * Mathf.Clamp01(fraction));
+        }
+    }
+
+    internal sealed class HudPlayerRow
+    {
+        private readonly TextMeshProUGUI _label;
+        private readonly TextMeshProUGUI _revive;
+        private readonly Image _reviveMeter;
+        private readonly Image _portrait;
+        private readonly Image _potion;
+        private readonly Meter _meter;
+        private readonly Meter _ghost;
+        private readonly bool _isLocal;
+        private readonly Sprite[] _portraits;
+        private readonly Sprite _emptyPotion;
+        private PlayerAvatar _avatar;
+        private Health _health;
+        private PotionSlot _potions;
+        private Tween _healthTween, _ghostTween, _potionTween;
+        private float _shown, _shownGhost;
+        private bool _down;
+
+        internal HudPlayerRow(Transform parent, TMP_FontAsset font, Sprite[] portraits,
+            Sprite potion, Sprite ring, bool isLocal)
+        {
+            _portraits = portraits;
+            _emptyPotion = potion;
+            _isLocal = isLocal;
+            float y = isLocal ? 33 : -35;
+            _portrait = Picture(parent, "Portrait", Center, -165, y, isLocal ? 96 : 72, isLocal ? 86 : 66, Color.white);
+            _portrait.preserveAspect = true;
+            _label = Label(parent, font, "Health Value", Center, 35, y + 14, 320, 22, 9,
+                TextAlignmentOptions.Left);
+            float height = isLocal ? 16 : 12;
+            _ghost = new Meter(parent, "Health Trail", Center, 35, y - 10, 320, height, Color.white);
+            _meter = new Meter(_ghost.Rect, "Health", Center, 0, 0, 320, height, Grey);
+            _meter.Rect.GetComponent<Image>().color = Color.clear;
+            _potion = Picture(parent, "Potion", Center, 207, y + 11, 22, 22, Color.white);
+            _potion.preserveAspect = true;
+            _reviveMeter = Radial(parent, "Revive Progress", Center, -165, y, 62, ring, Cyan);
+            _revive = Label(parent, font, "Revive Percentage", Center, -165, y, 64, 16, 9,
+                TextAlignmentOptions.Center);
+            Revive(0);
+        }
+
+        internal void Bind(PlayerAvatar avatar)
+        {
+            Unbind();
+            _avatar = avatar;
+            _health = avatar ? avatar.Health : null;
+            _potions = avatar ? avatar.GetComponent<PotionSlot>() : null;
+            _down = _health && !_health.IsAlive;
+            if (_avatar) _avatar.RoleChanged += RoleChanged;
+            if (_health) _health.Changed += HealthChanged;
+            if (_potions)
+            {
+                _potions.PotionChanged += PotionChanged;
+                _potions.Drank += PotionDrank;
+            }
+
+            _shown = _shownGhost = _health ? _health.Fraction : 0;
+            _meter.Set(_shown);
+            _ghost.Set(_shownGhost);
+            Refresh();
+            PotionChanged(_potions ? _potions.Potion : null);
+        }
+
+        internal void Unbind()
+        {
+            if (_avatar) _avatar.RoleChanged -= RoleChanged;
+            if (_health) _health.Changed -= HealthChanged;
+            if (_potions)
+            {
+                _potions.PotionChanged -= PotionChanged;
+                _potions.Drank -= PotionDrank;
+            }
+
+            Stop(ref _healthTween);
+            Stop(ref _ghostTween);
+            Stop(ref _potionTween);
+            _avatar = null;
+            _health = null;
+            _potions = null;
+            _down = false;
+            Revive(0);
+        }
+
+        internal void SetDown()
+        {
+            _down = true;
+            Refresh();
+        }
+
+        internal void Revive(float progress)
+        {
+            bool visible = _down && progress > 0 && progress < 1;
+            _reviveMeter.enabled = visible && _reviveMeter.sprite;
+            _revive.enabled = visible;
+            if (!visible) return;
+            _reviveMeter.fillAmount = progress;
+            _revive.text = $"{progress:P0}";
+        }
+
+        internal static Color RoleColor(PlayerRole role) => role switch
+        {
+            PlayerRole.Attacker => Red,
+            PlayerRole.Defender => Cyan,
+            _ => Grey
+        };
+
+        private void RoleChanged(PlayerRole role) => Refresh();
+
+        private void Refresh()
+        {
+            var role = _avatar ? _avatar.Role : PlayerRole.None;
+            int index = role switch { PlayerRole.Attacker => 2, PlayerRole.Defender => 3, _ => _isLocal ? 0 : 1 };
+            _portrait.sprite = _avatar && _portraits != null && index < _portraits.Length ? _portraits[index] : null;
+            _portrait.enabled = _portrait.sprite;
+            _meter.Color = _down ? Grey : RoleColor(role);
+            string title = role == PlayerRole.None ? (_isLocal ? "PLAYER" : "PARTNER") : role.ToString().ToUpperInvariant();
+            if (_isLocal) title += " \u2022 YOU";
+            _label.text = !_health ? "PARTNER OFFLINE" : _down ? $"{title}  DOWN" :
+                $"{title}  {_health.Current:0}/{_health.Max:0}";
+        }
+
+        private void HealthChanged(float current, float max)
+        {
+            _down = current <= 0;
+            if (!_down) Revive(0);
+            Refresh();
+            Stop(ref _healthTween);
+            Stop(ref _ghostTween);
+            float fraction = max > 0 ? current / max : 0;
+            _healthTween = Tween.Custom(_shown, fraction, .15f, value =>
+            {
+                _shown = value;
+                _meter.Set(value);
+            }, useUnscaledTime: true);
+            _ghostTween = Tween.Custom(_shownGhost, fraction, .42f, value =>
+            {
+                _shownGhost = value;
+                _ghost.Set(value);
+            }, useUnscaledTime: true);
+        }
+
+        private void PotionChanged(PotionDefinition potion)
+        {
+            if (_potions && _potions.HasPotion) Stop(ref _potionTween);
+            _potion.sprite = potion && potion.Icon ? potion.Icon : _emptyPotion;
+            _potion.enabled = _avatar && _potion.sprite;
+            _potion.color = new Color(1, 1, 1, _potions && _potions.HasPotion ? 1 : .3f);
+        }
+
+        private void PotionDrank(float healed)
+        {
+            Stop(ref _potionTween);
+            _potionTween = Tween.Custom(0f, 1f, .36f, value =>
+            {
+                float flash = 1 - Mathf.Abs(Mathf.Repeat(value * 2, 1) * 2 - 1);
+                _potion.color = new Color(1, 1, 1, Mathf.Lerp(.3f, 1, flash));
+            }, Ease.Linear, useUnscaledTime: true);
+        }
+
+        internal static void Stop(ref Tween tween)
+        {
+            if (tween.isAlive) tween.Stop();
+            tween = default;
+        }
+    }
+}

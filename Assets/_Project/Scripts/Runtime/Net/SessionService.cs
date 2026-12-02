@@ -87,7 +87,7 @@ namespace LastDescent.Net
             try
             {
                 if (UnityServices.State != ServicesInitializationState.Initialized)
-                    await UnityServices.InitializeAsync();
+                    await UnityServices.InitializeAsync(new InitializationOptions().SetProfile(AuthProfile()));
                 if (!AuthenticationService.Instance.IsSignedIn)
                     await AuthenticationService.Instance.SignInAnonymouslyAsync();
                 SetState(before == SessionState.Initializing ? SessionState.Offline : before);
@@ -100,6 +100,20 @@ namespace LastDescent.Net
                      "Unity Cloud link. Solo with Bot still works.");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Anonymous sign-in profile. The editor and a build on the same Mac share PlayerPrefs, so without
+        /// separate profiles both would sign in as the same player and could not join each other.
+        /// A build may pass "-profile name"; otherwise each build launch gets a fresh profile.
+        /// </summary>
+        private static string AuthProfile()
+        {
+            if (Application.isEditor) return "editor";
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-profile") return args[i + 1];
+            return "p" + Guid.NewGuid().ToString("N").Substring(0, 12);
         }
 
         /// <summary>Create a private online session for 2 players over Relay and start hosting. Returns the join code, or null.</summary>

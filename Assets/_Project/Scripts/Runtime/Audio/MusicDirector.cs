@@ -55,7 +55,7 @@ namespace LastDescent.Audio
             {
                 float startOut = from.volume;
                 _fadeOut = Tween.Custom(startOut, 0f, Mathf.Max(0.01f, fade), v => from.volume = v, useUnscaledTime: true)
-                    .OnComplete(from, s => s.Stop());
+                    .OnComplete(from, s => s.Stop(), warnIfTargetDestroyed: false);
             }
 
             if (!clip) return;

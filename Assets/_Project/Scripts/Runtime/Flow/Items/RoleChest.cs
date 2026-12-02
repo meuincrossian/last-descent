@@ -68,7 +68,7 @@ namespace LastDescent.Flow
                     if (!this) return;
                     Tween.PunchScale(t, new Vector3(0.25f, -0.2f, 0f), 0.3f);
                     GameEvents.RaiseShake(transform.position, 0.25f);
-                });
+                }, warnIfTargetDestroyed: false); // the chest may be unloaded mid-drop (scene reload, tests)
         }
 
         private void OnOpenedChanged(bool previous, bool value)

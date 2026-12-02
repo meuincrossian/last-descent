@@ -19,6 +19,7 @@ namespace LastDescent.EditorTools
         static PlayModeOptions()
         {
             EditorApplication.delayCall += ApplyStartScene;
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
             EditorApplication.delayCall += FrameIfLost;
             EditorSceneManager.sceneOpened += (_, _) => EditorApplication.delayCall += FrameIfLost;
         }
@@ -41,14 +42,26 @@ namespace LastDescent.EditorTools
             if (view.pivot.x < 10f || view.pivot.y < 10f) FrameMap();
         }
 
+        // The Test Runner enters play mode from its own InitTestScene; forcing the Game scene there replaces the
+        // runner's scene, so play-mode tests never start. Step aside for test runs, restore afterwards.
+        private static void OnPlayModeChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.ExitingEditMode)
+            {
+                if (EditorSceneManager.GetActiveScene().name.StartsWith("InitTestScene"))
+                    EditorSceneManager.playModeStartScene = null;
+            }
+            else if (state == PlayModeStateChange.EnteredEditMode) ApplyStartScene();
+        }
+
         /// <summary>Make the Play button load the Game scene.</summary>
         private static void ApplyStartScene() =>
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(GameScene);
 
         [MenuItem(AutoStartMenu)]
-        private static void ToggleAutoStart() => Flip(DebugBoot.AutoStartKey, true);
+        private static void ToggleAutoStart() => Flip(DebugBoot.AutoStartKey, false);
         [MenuItem(AutoStartMenu, true)]
-        private static bool ToggleAutoStartCheck() => Check(AutoStartMenu, DebugBoot.AutoStartKey, true);
+        private static bool ToggleAutoStartCheck() => Check(AutoStartMenu, DebugBoot.AutoStartKey, false);
 
         [MenuItem(DemoMenu)]
         private static void ToggleDemo() => Flip(DebugBoot.DemoKey, false);
