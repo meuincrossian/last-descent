@@ -1,0 +1,12 @@
+﻿{
+  "name": "LastDescent.UI",
+  "rootNamespace": "LastDescent.UI",
+  "references": [
+    "LastDescent.Runtime",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem",
+    "PrimeTween.Runtime",
+    "Unity.Netcode.Runtime"
+  ]
+}
