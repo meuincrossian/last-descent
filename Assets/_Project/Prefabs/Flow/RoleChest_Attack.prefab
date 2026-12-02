@@ -357,6 +357,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   _role: 1
   _pool: {fileID: 11400000, guid: 23ed039d0b93a4fcd987430414165838, type: 2}
+  _pickupPrefab: {fileID: 6973177933099329729, guid: 8aa9933fab29b45ef9148af40d85a4f8, type: 3}
   _body: {fileID: 3523570811288323258}
   _glow: {fileID: 8205105554112801719}
   _dropHeight: 4

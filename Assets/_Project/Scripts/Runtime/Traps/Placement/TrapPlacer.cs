@@ -1,55 +1,85 @@
 using System;
 using System.Collections.Generic;
 using LastDescent.Core;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace LastDescent.Traps
 {
     /// <summary>
-    /// The Defender's build tool, on the player object. Active only while the player's role is Defender.
-    /// The owner reads <see cref="IPlayerIntent"/> (slots 1–6 / scroll pick a trap, primary places,
-    /// secondary sells, interact upgrades the trap under the cursor) and shows a local ghost; the server
-    /// validates every request (role, build zone, free cell, no wall, scrap) and spawns/sells/upgrades.
+    /// The Defender's build tool, on the player object (HUD design). The Defender's bar is
+    /// <c>[1] weapon  [2] [3] [4] traps</c>: the three trap slots start empty and are filled by the defense chest
+    /// or the Trader (this component is an <see cref="IItemReceiver"/> for <see cref="TrapDefinition"/>).
+    /// Key 1 (or right click) goes back to the weapon; keys 2-4 pick a trap, then left click places it.
+    /// A placement costs gold and recharges that slot for <see cref="TrapDefinition.PlaceCooldown"/> seconds.
+    /// The owner shows a local ghost; the server validates every request (role, build zone, free cell, gold, cooldown).
     /// </summary>
     [DisallowMultipleComponent]
-    public class TrapPlacer : NetworkBehaviour
+    public class TrapPlacer : NetworkBehaviour, IAttackBlocker, IItemReceiver
     {
+        /// <summary>Number of trap slots (keys 2, 3, 4).</summary>
+        public const int TrapSlotCount = 3;
         /// <summary>What a request was for (used in results).</summary>
-        public enum BuildAction : byte { Place = 0, Sell = 1, Upgrade = 2 }
+        public enum BuildAction : byte { Place = 0 }
 
+        [Tooltip("Catalog: rules, ghost cursor, and the traps a bot Defender starts with (first three).")]
         [SerializeField] private TrapLoadout _loadout;
+        [Tooltip("Resolves synced trap ids on every machine (the global item database).")]
+        [SerializeField] private ItemDatabase _itemDatabase;
         [Tooltip("Size of the blocker check per cell (walls, cover, obstacles, doors).")]
         [SerializeField, Range(0.1f, 1f)] private float _blockerProbe = 0.8f;
+
+        private readonly NetworkVariable<FixedString64Bytes> _trap0 = new();
+        private readonly NetworkVariable<FixedString64Bytes> _trap1 = new();
+        private readonly NetworkVariable<FixedString64Bytes> _trap2 = new();
+        private readonly TrapDefinition[] _traps = new TrapDefinition[TrapSlotCount];
+        private readonly double[] _readyAt = new double[TrapSlotCount];
 
         private IPlayerAvatar _avatar;
         private Wallet _wallet;
         private IntentBinding _intent;
         private PlacementGhost _ghost;
-        private int _slot;
-        private bool _grantedStartScrap;
+        private int _slot = -1; // -1 = weapon in hand, 0..2 = trap slot
+        private bool _grantedStart;
         private BuildResult _preview = BuildResult.NoTrapSelected;
         private readonly List<Vector2Int> _cells = new();
 
-        /// <summary>Owner: selected slot changed. Args: 1-based slot, trap (may be null).</summary>
+        /// <summary>Owner: selection changed. Args: HUD key (1 = weapon, 2-4 = trap), trap (null for the weapon).</summary>
         public event Action<int, TrapDefinition> SelectedSlotChanged;
         /// <summary>Owner: preview validity changed. Args: valid, reason.</summary>
         public event Action<bool, BuildResult> PlacementValidityChanged;
-        /// <summary>Owner: an action failed for lack of scrap. Args: action, scrap needed.</summary>
+        /// <summary>Owner: a placement failed for lack of gold. Args: action, gold needed.</summary>
         public event Action<BuildAction, int> NotEnoughScrap;
         /// <summary>Owner: the server answered a request. Args: action, result.</summary>
         public event Action<BuildAction, BuildResult> ActionResult;
+        /// <summary>Every machine: a trap slot's content changed.</summary>
+        public event Action TrapsChanged;
 
-        /// <summary>Trap loadout (slots 1..6).</summary>
+        /// <summary>Trap catalog and rules.</summary>
         public TrapLoadout Loadout => _loadout;
-        /// <summary>Selected slot, 1-based.</summary>
-        public int SelectedSlot => _slot + 1;
-        /// <summary>Selected trap, or null.</summary>
-        public TrapDefinition Selected => _loadout ? _loadout.Get(_slot) : null;
+        /// <summary>Selected HUD key: 1 = weapon, 2..4 = trap slot.</summary>
+        public int SelectedSlot => _slot + 2;
+        /// <summary>Selected trap, or null when the weapon is in hand.</summary>
+        public TrapDefinition Selected => _slot >= 0 ? _traps[_slot] : null;
         /// <summary>Current preview result (owner).</summary>
         public BuildResult Preview => _preview;
         /// <summary>True while this player is the Defender.</summary>
         public bool IsDefender => _avatar != null && _avatar.Role == PlayerRole.Defender;
+        /// <inheritdoc/>
+        public bool BlocksAttack => IsDefender && _slot >= 0;
+
+        /// <summary>Trap in slot <paramref name="index"/> (0..2), or null.</summary>
+        public TrapDefinition GetTrap(int index) => index >= 0 && index < TrapSlotCount ? _traps[index] : null;
+
+        /// <summary>Seconds until slot <paramref name="index"/> (0..2) can place again. Owner and server.</summary>
+        public float CooldownRemaining(int index) =>
+            index >= 0 && index < TrapSlotCount ? Mathf.Max(0f, (float)(_readyAt[index] - NetworkTime)) : 0f;
+
+        /// <summary>Full recharge of slot <paramref name="index"/> (0..2).</summary>
+        public float CooldownDuration(int index) => GetTrap(index) ? GetTrap(index).PlaceCooldown : 0f;
+
+        private double NetworkTime => IsSpawned ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
 
         private void Awake()
         {
@@ -63,10 +93,14 @@ namespace LastDescent.Traps
         {
             if (_avatar == null) _avatar = GetComponent<IPlayerAvatar>();
             if (!_wallet) _wallet = _avatar?.Wallet;
+            _trap0.OnValueChanged += OnTrapIdChanged;
+            _trap1.OnValueChanged += OnTrapIdChanged;
+            _trap2.OnValueChanged += OnTrapIdChanged;
+            ResolveAll();
             if (IsServer)
             {
                 GameEvents.RoleAssigned += OnRoleAssigned;
-                if (IsDefender) GrantStartingScrap();
+                if (IsDefender) GrantStart();
             }
             if (IsOwner && (_avatar == null || !_avatar.IsBot) && _loadout)
                 _ghost = PlacementGhost.Create(_loadout.CursorSprite);
@@ -76,6 +110,9 @@ namespace LastDescent.Traps
         public override void OnNetworkDespawn()
         {
             GameEvents.RoleAssigned -= OnRoleAssigned;
+            _trap0.OnValueChanged -= OnTrapIdChanged;
+            _trap1.OnValueChanged -= OnTrapIdChanged;
+            _trap2.OnValueChanged -= OnTrapIdChanged;
             _intent.Release();
             if (_ghost) Destroy(_ghost.gameObject);
             _ghost = null;
@@ -85,10 +122,9 @@ namespace LastDescent.Traps
         {
             if (!IsSpawned || !IsOwner) return;
             _intent.Refresh();
-            if (!IsDefender || _intent.Current == null) { if (_ghost) _ghost.Hide(); return; }
-
+            if (!IsDefender || _intent.Current == null || Selected == null) { if (_ghost) _ghost.Hide(); return; }
             var anchor = GridMath.WorldToCell(_intent.Current.PointerWorld);
-            var result = Validate(Selected, anchor);
+            var result = Validate(_slot, anchor);
             if (result != _preview)
             {
                 _preview = result;
@@ -99,134 +135,163 @@ namespace LastDescent.Traps
 
         // ---------- Public API (owner; used by input and by the bot) ----------
 
-        /// <summary>Owner: choose a 1-based slot.</summary>
-        public void SelectSlot(int slot1Based)
+        /// <summary>Owner: HUD key 1 = weapon, 2..4 = trap slot (an empty trap slot is ignored).</summary>
+        public void SelectSlot(int key)
         {
-            if (!_loadout || _loadout.Count == 0) return;
-            int index = Mathf.Clamp(slot1Based - 1, 0, _loadout.Count - 1);
-            if (index == _slot) return;
-            _slot = index;
-            SelectedSlotChanged?.Invoke(SelectedSlot, Selected);
+            if (!IsDefender) return;
+            int index = key - 2;
+            if (index >= TrapSlotCount) return;
+            if (index >= 0 && _traps[index] == null) return;
+            SetSelection(Mathf.Max(-1, index));
         }
 
-        /// <summary>Owner: move the selection by <paramref name="step"/> slots (wraps).</summary>
+        /// <summary>Owner: move the selection by <paramref name="step"/> over weapon + filled trap slots (wraps).</summary>
         public void CycleSlot(int step)
         {
-            if (!_loadout || _loadout.Count == 0 || step == 0) return;
-            int n = _loadout.Count;
-            SelectSlot((((_slot + step) % n) + n) % n + 1);
+            if (!IsDefender || step == 0) return;
+            int i = _slot;
+            for (int n = 0; n < TrapSlotCount + 1; n++)
+            {
+                i += step > 0 ? 1 : -1;
+                if (i >= TrapSlotCount) i = -1;
+                if (i < -1) i = TrapSlotCount - 1;
+                if (i == -1 || _traps[i] != null) { SetSelection(i); return; }
+            }
         }
+
+        /// <summary>Owner: put the trap away and take the weapon back (right click).</summary>
+        public void CancelPlacement() => SetSelection(-1);
 
         /// <summary>Owner: ask the server to place the selected trap at <paramref name="world"/>.</summary>
         public void RequestPlace(Vector2 world)
         {
-            if (!IsDefender) return;
+            if (!IsDefender || _slot < 0) return;
             var anchor = GridMath.WorldToCell(world);
-            var local = Validate(Selected, anchor);
-            if (local == BuildResult.NotEnoughScrap) { RaiseResult(BuildAction.Place, local); return; }
+            var local = Validate(_slot, anchor);
+            if (local == BuildResult.NotEnoughScrap || local == BuildResult.OnCooldown) { RaiseResult(BuildAction.Place, local); return; }
             PlaceRpc(_slot, anchor.x, anchor.y);
         }
 
-        /// <summary>Owner: ask the server to sell the trap under <paramref name="world"/>.</summary>
-        public void RequestSell(Vector2 world)
+        /// <summary>Validate placing slot <paramref name="index"/>'s trap at <paramref name="anchor"/> with what this machine knows.</summary>
+        public BuildResult Validate(int index, Vector2Int anchor)
         {
-            if (!IsDefender) return;
-            var c = GridMath.WorldToCell(world);
-            if (TrapRegistry.At(c)) SellRpc(c.x, c.y);
-        }
-
-        /// <summary>Owner: ask the server to upgrade the trap under <paramref name="world"/>.</summary>
-        public void RequestUpgrade(Vector2 world)
-        {
-            if (!IsDefender) return;
-            var c = GridMath.WorldToCell(world);
-            if (TrapRegistry.At(c)) UpgradeRpc(c.x, c.y);
-        }
-
-        /// <summary>Validate placing <paramref name="definition"/> at <paramref name="anchor"/> with what this machine knows.</summary>
-        public BuildResult Validate(TrapDefinition definition, Vector2Int anchor)
-        {
+            var definition = GetTrap(index);
             GridMath.Cells(anchor, definition ? definition.Footprint : null, _cells);
-            return PlacementRules.Validate(
+            var result = PlacementRules.Validate(
                 _avatar?.Role ?? PlayerRole.None,
                 definition && definition.Prefab,
-                _wallet ? _wallet.Scrap : 0,
-                definition ? definition.ScrapCost : 0,
+                _wallet ? _wallet.Get(Currency.Gold) : 0,
+                definition ? definition.Price : 0,
                 _cells,
                 c => BuildZone.CanBuildAt(GridMath.CellCenter(c)),
                 TrapRegistry.IsOccupied,
                 IsBlocked);
+            if (result == BuildResult.Ok && CooldownRemaining(index) > 0f) return BuildResult.OnCooldown;
+            return result;
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>Server. A trap goes into the first empty slot, else replaces the selected (or first) one.</remarks>
+        public bool TryReceive(ItemDefinition item)
+        {
+            if (!IsServer || item is not TrapDefinition trap) return false;
+            int index = Array.IndexOf(_traps, null);
+            if (index < 0) index = Mathf.Max(0, _slot);
+            SetTrap(index, trap);
+            return true;
         }
 
         private bool IsBlocked(Vector2Int cell) =>
             Physics2D.OverlapBox(GridMath.CellCenter(cell), Vector2.one * _blockerProbe, 0f, Layers.MovementBlockers);
 
+        private void SetSelection(int index)
+        {
+            if (index == _slot) return;
+            _slot = index;
+            _preview = BuildResult.NoTrapSelected;
+            SelectedSlotChanged?.Invoke(SelectedSlot, Selected);
+        }
+
         // ---------- Server ----------
 
         [Rpc(SendTo.Server)]
-        private void PlaceRpc(int slot, int x, int y)
+        private void PlaceRpc(int index, int x, int y)
         {
-            var def = _loadout ? _loadout.Get(slot) : null;
+            var def = GetTrap(index);
             var anchor = new Vector2Int(x, y);
-            var result = Validate(def, anchor);
-            if (result == BuildResult.Ok && (!_wallet || !_wallet.TrySpend(Currency.Scrap, def.ScrapCost))) result = BuildResult.NotEnoughScrap;
+            var result = Validate(index, anchor);
+            if (result == BuildResult.Ok && (!_wallet || !_wallet.TrySpend(Currency.Gold, def.Price))) result = BuildResult.NotEnoughScrap;
             if (result == BuildResult.Ok)
             {
                 var go = Instantiate(def.Prefab, GridMath.CellCenter(anchor), Quaternion.identity);
                 go.GetComponent<NetworkObject>().Spawn(true);
-                go.GetComponent<Trap>().ServerInit(OwnerClientId, def.ScrapCost);
+                go.GetComponent<Trap>().ServerInit(OwnerClientId, def.Price);
+                _readyAt[index] = NetworkTime + def.PlaceCooldown;
             }
-            ResultRpc(BuildAction.Place, result, def ? def.ScrapCost : 0);
-        }
-
-        [Rpc(SendTo.Server)]
-        private void SellRpc(int x, int y)
-        {
-            var trap = TrapRegistry.At(new Vector2Int(x, y));
-            var result = !IsDefender ? BuildResult.NotDefender : trap ? BuildResult.Ok : BuildResult.NoTrapHere;
-            if (result == BuildResult.Ok) trap.ServerSell(_wallet);
-            ResultRpc(BuildAction.Sell, result, 0);
-        }
-
-        [Rpc(SendTo.Server)]
-        private void UpgradeRpc(int x, int y)
-        {
-            var trap = TrapRegistry.At(new Vector2Int(x, y));
-            BuildResult result;
-            int cost = 0;
-            if (!IsDefender) result = BuildResult.NotDefender;
-            else if (!trap) result = BuildResult.NoTrapHere;
-            else
-            {
-                cost = trap.NextUpgradeCost(_loadout ? _loadout.Rules : null);
-                result = trap.ServerUpgrade(_wallet, _loadout ? _loadout.Rules : null);
-            }
-            ResultRpc(BuildAction.Upgrade, result, cost);
+            ResultRpc(BuildAction.Place, result, def ? def.Price : 0, index, result == BuildResult.Ok ? _readyAt[index] : 0d);
         }
 
         [Rpc(SendTo.Owner)]
-        private void ResultRpc(BuildAction action, BuildResult result, int cost)
+        private void ResultRpc(BuildAction action, BuildResult result, int cost, int index, double readyAt)
         {
+            if (readyAt > 0d && index >= 0 && index < TrapSlotCount) _readyAt[index] = readyAt;
             RaiseResult(action, result, cost);
         }
 
         private void RaiseResult(BuildAction action, BuildResult result, int cost = -1)
         {
             if (result == BuildResult.NotEnoughScrap)
-                NotEnoughScrap?.Invoke(action, cost >= 0 ? cost : Selected ? Selected.ScrapCost : 0);
+                NotEnoughScrap?.Invoke(action, cost >= 0 ? cost : Selected ? Selected.Price : 0);
             ActionResult?.Invoke(action, result);
         }
 
         private void OnRoleAssigned(GameObject player, PlayerRole role)
         {
-            if (player == gameObject && role == PlayerRole.Defender) GrantStartingScrap();
+            if (player == gameObject && role == PlayerRole.Defender) GrantStart();
         }
 
-        private void GrantStartingScrap()
+        // Starting gold for the Defender; a bot Defender also gets the first three catalog traps (it opens no chest).
+        private void GrantStart()
         {
-            if (_grantedStartScrap || !_wallet || !_loadout || !_loadout.Rules) return;
-            _grantedStartScrap = true;
-            _wallet.Add(Currency.Scrap, _loadout.Rules.StartingScrap);
+            if (_grantedStart) return;
+            _grantedStart = true;
+            if (_wallet && _loadout && _loadout.Rules) _wallet.Add(Currency.Gold, _loadout.Rules.StartingScrap);
+            if (_avatar != null && _avatar.IsBot && _loadout)
+                for (int i = 0; i < TrapSlotCount; i++) SetTrap(i, _loadout.Get(i));
+        }
+
+        private NetworkVariable<FixedString64Bytes> SlotVar(int i) => i switch { 0 => _trap0, 1 => _trap1, _ => _trap2 };
+
+        private void SetTrap(int index, TrapDefinition trap)
+        {
+            SlotVar(index).Value = trap ? new FixedString64Bytes(trap.Id) : default;
+            _traps[index] = trap;
+            _readyAt[index] = 0d;
+            TrapsChanged?.Invoke();
+        }
+
+        private void OnTrapIdChanged(FixedString64Bytes previous, FixedString64Bytes value)
+        {
+            if (IsServer) return; // the server set _traps directly
+            ResolveAll();
+        }
+
+        private void ResolveAll()
+        {
+            for (int i = 0; i < TrapSlotCount; i++) _traps[i] = Resolve(SlotVar(i).Value);
+            if (_slot >= 0 && _traps[_slot] == null) SetSelection(-1);
+            TrapsChanged?.Invoke();
+        }
+
+        private TrapDefinition Resolve(FixedString64Bytes id)
+        {
+            if (id.IsEmpty) return null;
+            string s = id.ToString();
+            if (_itemDatabase && _itemDatabase.Get(s) is TrapDefinition t) return t;
+            if (_loadout)
+                for (int i = 0; i < _loadout.Count; i++)
+                    if (_loadout.Get(i) && _loadout.Get(i).Id == s) return _loadout.Get(i);
+            return null;
         }
 
         // ---------- Intent wiring ----------
@@ -236,8 +301,7 @@ namespace LastDescent.Traps
             i.SlotSelected += SelectSlot;
             i.SlotCycled += CycleSlot;
             i.PrimaryPressed += OnPrimary;
-            i.SecondaryPressed += OnSecondary;
-            i.InteractPressed += OnInteract;
+            i.SecondaryPressed += CancelPlacement;
         }
 
         private void Unsubscribe(IPlayerIntent i)
@@ -245,12 +309,9 @@ namespace LastDescent.Traps
             i.SlotSelected -= SelectSlot;
             i.SlotCycled -= CycleSlot;
             i.PrimaryPressed -= OnPrimary;
-            i.SecondaryPressed -= OnSecondary;
-            i.InteractPressed -= OnInteract;
+            i.SecondaryPressed -= CancelPlacement;
         }
 
         private void OnPrimary() { if (_intent.Current != null) RequestPlace(_intent.Current.PointerWorld); }
-        private void OnSecondary() { if (_intent.Current != null) RequestSell(_intent.Current.PointerWorld); }
-        private void OnInteract() { if (_intent.Current != null) RequestUpgrade(_intent.Current.PointerWorld); }
     }
 }

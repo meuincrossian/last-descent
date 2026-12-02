@@ -58,17 +58,20 @@ namespace LastDescent.EditorTools
 
         // ---------------------------------------------------------------- Camera
 
+        /// <summary>Half the visible height in world units (608 px / 32 PPU / 2).</summary>
+        private const float ViewSize = 9.5f;
+
         private static void BuildCameraRig()
         {
             var root = new GameObject("CameraRig");
 
-            // Main Camera: brain + URP + pixel perfect (matches the map's camera: 32 PPU, 768x432).
+            // Main Camera: brain + URP + pixel perfect. 32 PPU at 1080x608 → orthographic size 9.5: a whole 17x17 room fits on screen.
             var camGo = Child(root, "Main Camera");
             camGo.tag = "MainCamera";
             camGo.transform.localPosition = new Vector3(0f, 0f, -10f);
             var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true;
-            cam.orthographicSize = 6.75f;
+            cam.orthographicSize = ViewSize;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
             cam.nearClipPlane = 0.3f;
@@ -77,9 +80,9 @@ namespace LastDescent.EditorTools
             urp.renderPostProcessing = true;
             var ppc = camGo.AddComponent<PixelPerfectCamera>();
             ppc.assetsPPU = 32;
-            ppc.refResolutionX = 768;
-            ppc.refResolutionY = 432;
-            ppc.gridSnapping = PixelPerfectCamera.GridSnapping.UpscaleRenderTexture;
+            ppc.refResolutionX = 1080;
+            ppc.refResolutionY = 608;
+            ppc.gridSnapping = PixelPerfectCamera.GridSnapping.None; // snapping makes a following camera shake
             ppc.cropFrame = PixelPerfectCamera.CropFrame.None;
             var brain = camGo.AddComponent<CinemachineBrain>();
             brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 0.6f);
@@ -95,16 +98,17 @@ namespace LastDescent.EditorTools
             var gameplay = MakeCinemachineCamera(gameplayGo, 10);
             var composer = gameplayGo.AddComponent<CinemachinePositionComposer>();
             composer.CameraDistance = 10f;
-            composer.Damping = new Vector3(0.6f, 0.6f, 0f);
+            composer.Damping = new Vector3(0.15f, 0.15f, 0f); // locked onto the player
             var comp = composer.Composition;
             comp.ScreenPosition = Vector2.zero;
-            comp.DeadZone.Enabled = true;
+            comp.DeadZone.Enabled = false;
             comp.DeadZone.Size = new Vector2(0.12f, 0.12f);
-            comp.HardLimits.Enabled = true;
+            comp.HardLimits.Enabled = false;
             comp.HardLimits.Size = new Vector2(0.7f, 0.7f);
             composer.Composition = comp;
             var confiner = gameplayGo.AddComponent<CinemachineConfiner2D>();
             confiner.Damping = 0.3f;
+            confiner.enabled = false; // room confining switched off: it made the camera jump between zones
             AddCameraExtensions(gameplayGo);
 
             // Focus (cutscene) camera.
@@ -146,7 +150,7 @@ namespace LastDescent.EditorTools
             var vcam = go.AddComponent<CinemachineCamera>();
             vcam.Priority = priority;
             var lens = vcam.Lens;
-            lens.OrthographicSize = 6.75f;
+            lens.OrthographicSize = ViewSize;
             lens.NearClipPlane = 0.3f;
             lens.FarClipPlane = 1000f;
             vcam.Lens = lens;

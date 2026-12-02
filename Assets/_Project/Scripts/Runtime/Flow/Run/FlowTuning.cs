@@ -9,6 +9,10 @@ namespace LastDescent.Flow
         [Header("Players")]
         [Tooltip("Players needed before the lobby can start round 1 (2 for co-op; set 1 to test alone).")]
         [Min(1)] public int MinPlayers = 2;
+        [Tooltip("Skip the lobby and the easy room: both players start in corridor 2, the first one through its gate becomes the Attacker (like the prototype).")]
+        public bool SkipOpeningRound = true;
+        [Tooltip("Where the players stand when the opening round is skipped (corridor 2, before the role-split gate).")]
+        public Vector2 CorridorStart = new(68f, 33.5f);
         [Tooltip("How far past the corridor-2 entrance gate a player must be to count as crossing it.")]
         [Min(0f)] public float GateCrossMargin = 0.6f;
 

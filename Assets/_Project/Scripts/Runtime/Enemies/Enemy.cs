@@ -273,7 +273,7 @@ namespace LastDescent.Enemies
             _anim.Play(EnemyAnim.Death, _facing, restart: true);
             if (!_silentDeath)
             {
-                var killer = EnemyRewards.Grant(_definition, _lastHit, _mode == SpawnerMode.CorridorPressure);
+                var killer = EnemyRewards.Grant(_definition, _lastHit, _mode == SpawnerMode.CorridorPressure, _body.position);
                 EnemyRewards.SpawnLoot(LootTable.Roll(_definition.DropTable, _rng), _body.position, _rng);
                 AnyKilled?.Invoke(this, killer);
             }

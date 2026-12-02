@@ -204,8 +204,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Player.CurrencyPickup
   ShowTopMostFoldoutHeaderGroup: 1
-  _magnetRadius: 2.5
-  _magnetSpeed: 9
+  _magnetRadius: 40
+  _magnetSpeed: 14
   _collectDelay: 0.35
   _lifetime: 0
   _currency: 0

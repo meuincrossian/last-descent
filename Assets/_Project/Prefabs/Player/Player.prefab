@@ -172,6 +172,7 @@ GameObject:
   - component: {fileID: 1105025687336218512}
   - component: {fileID: 6251635753956801778}
   - component: {fileID: 6554383701742979681}
+  - component: {fileID: 3200725817672844747}
   m_Layer: 14
   m_Name: Player
   m_TagString: Player
@@ -478,11 +479,12 @@ MonoBehaviour:
   _startingWeapons:
   - {fileID: 11400000, guid: 206ff4bd4471f4a4885c0886ba944fef, type: 2}
   - {fileID: 0}
+  - {fileID: 0}
   _defenderLoadout:
   - {fileID: 11400000, guid: 5e58de523373f47738cc78a0026e9ca2, type: 2}
   _weaponPickupPrefab: {fileID: 5050585601347298587, guid: 09ca1186400be43739fab1fd3d1520e3, type: 3}
-  _maxEnergy: 200
-  _startEnergy: 200
+  _maxEnergy: 180
+  _startEnergy: 180
 --- !u!114 &838561285136820165
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -618,6 +620,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Traps.TrapPlacer
   ShowTopMostFoldoutHeaderGroup: 1
   _loadout: {fileID: 11400000, guid: ff749d42081fd4a22909d82257ac042c, type: 2}
+  _itemDatabase: {fileID: 11400000, guid: 15ef07714db124659970164507423eae, type: 2}
   _blockerProbe: 0.8
 --- !u!114 &6251635753956801778
 MonoBehaviour:
@@ -657,3 +660,20 @@ MonoBehaviour:
   _deathFx: 1
   _deathShake: 0.3
   _hitSound: 1
+--- !u!114 &3200725817672844747
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3279142632014068213}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61e6805ff30744c988e3b260ddad1131, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Player.ArmorSkill
+  ShowTopMostFoldoutHeaderGroup: 1
+  _duration: 5
+  _cooldown: 6
+  _absorbFraction: 0.5
+  _tint: {r: 0.45, g: 0.9, b: 1, a: 1}

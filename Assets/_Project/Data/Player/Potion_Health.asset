@@ -19,4 +19,4 @@ MonoBehaviour:
   _price: 25
   _rarity: 0
   _rollWeight: 1
-  _healFraction: 0.5
+  _healFraction: 0.25

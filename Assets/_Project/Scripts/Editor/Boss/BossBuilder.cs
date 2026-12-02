@@ -290,9 +290,10 @@ namespace LastDescent.EditorTools
                 var vel = aura.velocityOverLifetime;
                 vel.enabled = true;
                 vel.space = ParticleSystemSimulationSpace.World;
-                vel.x = new ParticleSystem.MinMaxCurve(0f);
+                // All three axes must use the same curve mode (else Unity warns every frame).
+                vel.x = new ParticleSystem.MinMaxCurve(0f, 0f);
                 vel.y = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
-                vel.z = new ParticleSystem.MinMaxCurve(0f);
+                vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
             }
 
             var glowGo = new GameObject("Glow");

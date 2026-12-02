@@ -56,6 +56,8 @@ namespace LastDescent.Enemies
         [Header("Death & rewards")]
         [SerializeField, Min(0f)] private float _deathDuration = 0.8f;
         [SerializeField, Min(0)] private int _goldValue = 3;
+        [Tooltip("Networked gold coin (GoldPickup) dropped on death; it flies to the killer. Empty = gold goes straight to the wallet.")]
+        [SerializeField] private GameObject _goldPickup;
         [Tooltip("Scrap given to the Defender when this enemy dies during corridor pressure.")]
         [SerializeField, Min(0)] private int _scrapValue = 2;
         [Tooltip("Pickup prefabs come from another feature; the lead wires them.")]
@@ -115,6 +117,8 @@ namespace LastDescent.Enemies
         public float DeathDuration => _deathDuration;
         /// <summary>Gold to the killer.</summary>
         public int GoldValue => _goldValue;
+        /// <summary>Gold coin prefab dropped on death (may be null).</summary>
+        public GameObject GoldPickup => _goldPickup;
         /// <summary>Scrap to the Defender (corridor kills).</summary>
         public int ScrapValue => _scrapValue;
         /// <summary>Drop table.</summary>

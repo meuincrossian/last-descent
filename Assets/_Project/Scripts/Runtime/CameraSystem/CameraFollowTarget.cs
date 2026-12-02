@@ -5,16 +5,18 @@ using UnityEngine;
 namespace LastDescent.CameraSystem
 {
     /// <summary>
-    /// Makes the gameplay CinemachineCamera follow the LOCAL player. On
-    /// <see cref="GameEvents.LocalPlayerSpawned"/> it fills a <see cref="CinemachineTargetGroup"/>
-    /// with the player (weight 1) and an "aim lead" point (weight ~0.3) pushed ahead in the
-    /// player's move direction (from <see cref="IPlayerIntent.Move"/>, else Rigidbody2D velocity).
+    /// Makes the gameplay CinemachineCamera follow the LOCAL player only: each machine follows its own
+    /// character (Attacker's camera on the Attacker, Defender's on the Defender; the bot is never followed).
+    /// By default the camera is locked onto the player. Optional "aim lead": a <see cref="CinemachineTargetGroup"/>
+    /// with the player (weight 1) and a point pushed ahead in the move direction.
     /// </summary>
     public class CameraFollowTarget : MonoBehaviour
     {
         [SerializeField] private CinemachineCamera _gameplayCamera;
         [SerializeField] private CinemachineTargetGroup _group;
         [SerializeField] private Transform _aimLead;
+        [Tooltip("Off = camera locked on the player. On = camera drifts ahead in the move direction.")]
+        [SerializeField] private bool _useAimLead;
         [Tooltip("How far ahead of the player the lead point sits (units).")]
         [SerializeField, Min(0f)] private float _leadDistance = 3f;
         [SerializeField, Range(0f, 1f)] private float _leadWeight = 0.3f;
@@ -48,15 +50,18 @@ namespace LastDescent.CameraSystem
             _aimLead.position = _player.position;
 
             _group.Targets.Clear();
-            _group.AddMember(_player, 1f, 0.5f);
-            _group.AddMember(_aimLead, _leadWeight, 0.5f);
-
-            _gameplayCamera.Target.TrackingTarget = _group.transform;
+            if (_useAimLead)
+            {
+                _group.AddMember(_player, 1f, 0.5f);
+                _group.AddMember(_aimLead, _leadWeight, 0.5f);
+            }
+            _gameplayCamera.Target.TrackingTarget = _useAimLead ? _group.transform : _player;
             _gameplayCamera.ForceCameraPosition(new Vector3(_player.position.x, _player.position.y, -10f), Quaternion.identity);
         }
 
         private void LateUpdate()
         {
+            if (!_useAimLead) return;
             if (!_player)
             {
                 if (_group && _group.Targets.Count > 0) _group.Targets.Clear();

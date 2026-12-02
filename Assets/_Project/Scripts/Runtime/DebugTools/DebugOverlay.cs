@@ -159,7 +159,7 @@ namespace LastDescent.DebugTools
                 var h = local.Health; var w = local.Wallet;
                 GUILayout.Label($"Role: {local.Role}");
                 GUILayout.Label(h ? $"HP: {h.Current:0}/{h.Max:0}" : "HP: -");
-                GUILayout.Label(w ? $"Gold: {w.Gold}   Scrap: {w.Scrap}" : "Gold: -   Scrap: -");
+                GUILayout.Label(w ? $"Gold: {w.Gold}" : "Gold: -");
             }
             foreach (var p in PlayerRegistry.All)
             {

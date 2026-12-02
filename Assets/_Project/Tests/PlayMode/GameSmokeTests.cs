@@ -20,9 +20,13 @@ namespace LastDescent.Tests.PlayMode
     {
         private static readonly Vector2 Room2Center = new(54.5f, 33.5f);
 
+        [SetUp]
+        public void SetUp() => DebugBoot.SuppressAutoStart = true;
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            DebugBoot.SuppressAutoStart = false;
             if (NetworkManager.Singleton) NetworkManager.Singleton.Shutdown();
             yield return null;
             if (NetworkManager.Singleton) Object.Destroy(NetworkManager.Singleton.gameObject);
@@ -30,7 +34,7 @@ namespace LastDescent.Tests.PlayMode
         }
 
         [UnityTest, Timeout(180000)]
-        public IEnumerator SoloRun_BootsSpawnsAndClearsEasyRoom()
+        public IEnumerator SoloRun_StartsInCorridor_FirstThroughGateIsAttacker()
         {
             SceneManager.LoadScene("Assets/_Project/Scenes/Game.unity");
             yield return WaitUntil(() => SessionService.Instance != null, 10f, "SessionService never appeared");
@@ -39,24 +43,17 @@ namespace LastDescent.Tests.PlayMode
             yield return WaitUntil(() => PlayerRegistry.All.Count == 2, 10f, "Expected human + bot players");
             Assert.AreEqual(1, PlayerRegistry.All.Count(p => p.IsBot), "Exactly one bot expected");
 
-            yield return WaitUntil(() => RunDirector.Instance && RunDirector.Instance.IsSpawned, 10f, "RunDirector not spawned");
-            Assert.AreEqual(RoundPhase.Lobby, RunDirector.Instance.Phase);
+            // Prototype start: no lobby/easy room, straight to the role-split corridor with shard I in hand.
+            yield return WaitUntil(() => RunDirector.Instance && RunDirector.Instance.Phase == RoundPhase.RoleSplit,
+                10f, "Run did not start in the role-split corridor");
+            var human = PlayerRegistry.All.First(p => !p.IsBot);
+            Assert.Less(Mathf.Abs(human.gameObject.transform.position.x - 68f), 6f, "Players should start in corridor 2");
+            Assert.AreEqual(1, RunDirector.Instance.RoundsCleared);
+            yield return WaitUntil(() => RunDirector.Instance.Shards.Has(0), 10f, "Shard I (Ember) not granted at start");
 
-            // Walk both players into the easy room → gates close, the room pillar starts.
-            foreach (var p in PlayerRegistry.All) p.ServerTeleport(Room2Center + Random.insideUnitCircle);
-            yield return WaitUntil(() => RunDirector.Instance.Phase == RoundPhase.Round1Easy, 10f, "Round 1 did not start");
-            yield return WaitUntil(() => Object.FindObjectsByType<Enemies.Enemy>(FindObjectsSortMode.None).Length > 0,
-                10f, "No enemy spawned in the easy room");
-
-            // Clear it with the debug cheat until the director moves on.
-            float until = Time.realtimeSinceStartup + 60f;
-            while (RunDirector.Instance.Phase == RoundPhase.Round1Easy && Time.realtimeSinceStartup < until)
-            {
-                DebugCheats.KillAllEnemies();
-                yield return new WaitForSeconds(0.5f);
-            }
-            Assert.AreNotEqual(RoundPhase.Round1Easy, RunDirector.Instance.Phase, "Easy room never cleared");
-            Debug.Log($"[LD] Smoke: phase after easy room = {RunDirector.Instance.Phase}");
+            human.ServerTeleport(new Vector2(79f, 33.5f));
+            yield return WaitUntil(() => RunDirector.Instance.Phase == RoundPhase.Round2Medium, 10f, "Role split did not happen");
+            Assert.AreEqual(PlayerRole.Attacker, human.Role);
         }
 
         [UnityTest, Timeout(420000)]

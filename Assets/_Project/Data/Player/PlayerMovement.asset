@@ -16,5 +16,5 @@ MonoBehaviour:
   _acceleration: 60
   _dodgeSpeed: 13
   _dodgeDuration: 0.22
-  _dodgeCooldown: 0.8
+  _dodgeCooldown: 4
   _dodgeIFrames: 0.3

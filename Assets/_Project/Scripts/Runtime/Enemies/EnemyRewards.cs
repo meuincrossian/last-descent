@@ -25,17 +25,36 @@ namespace LastDescent.Enemies
             return bot;
         }
 
-        /// <summary>Gold to the killer (if a player) and, for corridor kills, scrap to the Defender.</summary>
-        public static IPlayerAvatar Grant(EnemyDefinition def, in DamageInfo killingHit, bool corridorKill)
+        /// <summary>
+        /// Gold to the killer (if a player): a coin pops out at <paramref name="position"/> and flies to the killer
+        /// (prototype feel), or straight into the wallet when the definition has no coin prefab. For corridor kills
+        /// the Defender also earns gold (it buys traps with it).
+        /// </summary>
+        public static IPlayerAvatar Grant(EnemyDefinition def, in DamageInfo killingHit, bool corridorKill, Vector2 position)
         {
             var killer = killingHit.SourceTeam == Team.Player ? FindByClient(killingHit.SourceClientId) : null;
-            if (killer?.Wallet && def.GoldValue > 0) killer.Wallet.Add(Currency.Gold, def.GoldValue);
+            if (killer?.Wallet && def.GoldValue > 0)
+            {
+                if (def.GoldPickup) DropGold(def.GoldPickup, def.GoldValue, position, killer);
+                else killer.Wallet.Add(Currency.Gold, def.GoldValue);
+            }
             if (corridorKill && def.ScrapValue > 0)
             {
                 var defender = PlayerRegistry.WithRole(PlayerRole.Defender);
-                if (defender?.Wallet) defender.Wallet.Add(Currency.Scrap, def.ScrapValue);
+                if (defender?.Wallet) defender.Wallet.Add(Currency.Gold, def.ScrapValue); // Defender builds with gold
             }
             return killer;
+        }
+
+        private static void DropGold(GameObject prefab, int amount, Vector2 position, IPlayerAvatar recipient)
+        {
+            var go = Object.Instantiate(prefab, position, Quaternion.identity);
+            var coin = go.GetComponent<LastDescent.Player.CurrencyPickup>();
+            if (!coin) { Object.Destroy(go); recipient.Wallet.Add(Currency.Gold, amount); return; }
+            coin.ServerSetAmount(amount);
+            go.GetComponent<NetworkObject>().Spawn(true);
+            coin.ServerSetRecipient(recipient);
+            coin.ServerToss(Random.insideUnitCircle.normalized * 2f);
         }
 
         /// <summary>Spawn rolled drops around <paramref name="position"/>. Networked prefabs are spawned through NGO.</summary>

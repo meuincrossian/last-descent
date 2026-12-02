@@ -11,7 +11,7 @@ namespace LastDescent.Traps
             if (amount <= 0) return false;
             var defender = PlayerRegistry.WithRole(PlayerRole.Defender);
             if (defender?.Wallet == null || !defender.Wallet.IsServer) return false;
-            defender.Wallet.Add(Currency.Scrap, amount);
+            defender.Wallet.Add(Currency.Gold, amount); // HUD design: the Defender builds with gold
             return true;
         }
     }

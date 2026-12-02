@@ -8,11 +8,13 @@ namespace LastDescent.Player
     /// <summary>
     /// Moves the player with a Dynamic <see cref="Rigidbody2D"/> (<c>linearVelocity</c> + acceleration) on the
     /// driver machine; NetworkTransform (owner authority) replicates the position.
-    /// Shift = dodge roll with i-frames (hooked into <see cref="Health.CanBeDamaged"/> on the server).
+    /// Shift = the Attacker's skill "Dash" (HUD design: short dash, cooldown <see cref="PlayerMovementSettings.DodgeCooldown"/>,
+    /// 4 s) with i-frames hooked into <see cref="Health.CanBeDamaged"/> on the server. Before the role split both
+    /// players dash; the Defender's Shift is <see cref="ArmorSkill"/> instead.
     /// Slows/roots from <see cref="StatusEffects"/> are applied on the server and mirrored to the owner.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
-    public class PlayerMotor : PlayerAbility
+    public class PlayerMotor : PlayerAbility, IPlayerSkill
     {
         [SerializeField] private PlayerMovementSettings _settings;
 
@@ -32,6 +34,17 @@ namespace LastDescent.Player
         public PlayerMovementSettings Settings => _settings;
         /// <summary>Raised on every machine when a roll starts.</summary>
         public event Action DodgeStarted;
+
+        /// <inheritdoc/>
+        public string SkillName => "Dash";
+        /// <inheritdoc/>
+        public bool IsCurrent => Avatar && Avatar.Role != PlayerRole.Defender;
+        /// <inheritdoc/>
+        public bool IsActive => _dodging.Value;
+        /// <inheritdoc/>
+        public float CooldownRemaining => Mathf.Max(0f, _nextDodgeAt - Time.time);
+        /// <inheritdoc/>
+        public float CooldownDuration => _settings ? _settings.DodgeCooldown : 0f;
 
         /// <inheritdoc/>
         protected override void Awake()
@@ -103,7 +116,7 @@ namespace LastDescent.Player
         private void OnDodgePressed()
         {
             float now = Time.time;
-            if (!_settings || !Avatar.CanAct || now < _nextDodgeAt || SpeedMultiplier <= 0f) return;
+            if (!_settings || !Avatar.CanAct || !IsCurrent || now < _nextDodgeAt || SpeedMultiplier <= 0f) return;
             Vector2 dir = Intent != null && Intent.Move.sqrMagnitude > 0.01f ? Intent.Move.normalized : LastMoveDirection;
             _dodgeDirection = dir;
             _dodgeEndsAt = now + _settings.DodgeDuration;

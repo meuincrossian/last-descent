@@ -185,3 +185,34 @@ namespace LastDescent.Core
         }
     }
 }
+
+namespace LastDescent.Core
+{
+    /// <summary>
+    /// A player component that can stop the weapon from firing, e.g. the Defender's trap tool while a trap is
+    /// selected (left click places the trap instead of attacking).
+    /// </summary>
+    public interface IAttackBlocker
+    {
+        /// <summary>True while attacks must not fire.</summary>
+        bool BlocksAttack { get; }
+    }
+
+    /// <summary>
+    /// The player's own skill on Shift (HUD design): the Attacker dashes, the Defender raises a virtual armor.
+    /// The HUD shows the active one with its cooldown.
+    /// </summary>
+    public interface IPlayerSkill
+    {
+        /// <summary>Short name for the HUD ("Dash", "Armor").</summary>
+        string SkillName { get; }
+        /// <summary>True if this skill is the one Shift triggers for the player's current role.</summary>
+        bool IsCurrent { get; }
+        /// <summary>Seconds until it can be used again (0 = ready). Valid on the owner and the server.</summary>
+        float CooldownRemaining { get; }
+        /// <summary>Full cooldown in seconds.</summary>
+        float CooldownDuration { get; }
+        /// <summary>True while the skill's effect is running (dash i-frames, armor up).</summary>
+        bool IsActive { get; }
+    }
+}

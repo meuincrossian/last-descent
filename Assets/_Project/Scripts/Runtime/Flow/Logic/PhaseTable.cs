@@ -31,6 +31,7 @@ namespace LastDescent.Flow
         {
             if (from == to) return false;
             if (to == RoundPhase.Defeat) return !IsTerminal(from);
+            if (from == RoundPhase.Lobby && to == RoundPhase.RoleSplit) return true; // opening round skipped
             return Next(from) == to;
         }
 

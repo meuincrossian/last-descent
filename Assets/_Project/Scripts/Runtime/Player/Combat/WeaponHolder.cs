@@ -7,14 +7,16 @@ using UnityEngine;
 namespace LastDescent.Player
 {
     /// <summary>
-    /// Two weapon slots (F swaps) and the energy pool guns spend. Slots are synced by item id and resolved
-    /// through an <see cref="ItemDatabase"/> on every machine. Picking up a weapon fills an empty slot, otherwise
-    /// replaces the active one and drops the old weapon as a <see cref="WeaponPickup"/>.
+    /// Three weapon slots and the energy (mana) pool advanced weapons spend (HUD design: keys 1-2-3, R cycles).
+    /// Slot 1 holds the basic starting weapon and is never replaced, so a player out of energy can still fight.
+    /// Slots are synced by item id and resolved through an <see cref="ItemDatabase"/> on every machine. Picking up
+    /// a weapon fills an empty slot, otherwise replaces the active advanced weapon and drops the old one.
+    /// The Defender uses only slot 1 (keys 2-4 are traps).
     /// </summary>
     public class WeaponHolder : PlayerAbility
     {
         /// <summary>Number of weapon slots.</summary>
-        public const int SlotCount = 2;
+        public const int SlotCount = 3;
 
         [Tooltip("Resolves synced weapon ids. Must contain every weapon a player can hold.")]
         [SerializeField] private ItemDatabase _itemDatabase;
@@ -23,11 +25,12 @@ namespace LastDescent.Player
         [SerializeField] private WeaponDefinition[] _defenderLoadout = Array.Empty<WeaponDefinition>();
         [Tooltip("Networked prefab with a WeaponPickup, spawned when a weapon is replaced.")]
         [SerializeField] private WeaponPickup _weaponPickupPrefab;
-        [SerializeField, Min(0)] private int _maxEnergy = 200;
-        [SerializeField, Min(0)] private int _startEnergy = 200;
+        [SerializeField, Min(0)] private int _maxEnergy = 180;
+        [SerializeField, Min(0)] private int _startEnergy = 180;
 
         private readonly NetworkVariable<FixedString64Bytes> _slot0 = new();
         private readonly NetworkVariable<FixedString64Bytes> _slot1 = new();
+        private readonly NetworkVariable<FixedString64Bytes> _slot2 = new();
         private readonly NetworkVariable<byte> _active = new();
         private readonly NetworkVariable<int> _energy = new();
         private readonly NetworkVariable<int> _maxEnergyVar = new();
@@ -61,6 +64,7 @@ namespace LastDescent.Player
             base.OnNetworkSpawn();
             _slot0.OnValueChanged += OnSlotChanged;
             _slot1.OnValueChanged += OnSlotChanged;
+            _slot2.OnValueChanged += OnSlotChanged;
             _active.OnValueChanged += OnActiveChanged;
             _energy.OnValueChanged += OnEnergyChanged;
             _maxEnergyVar.OnValueChanged += OnEnergyChanged;
@@ -81,6 +85,7 @@ namespace LastDescent.Player
             base.OnNetworkDespawn();
             _slot0.OnValueChanged -= OnSlotChanged;
             _slot1.OnValueChanged -= OnSlotChanged;
+            _slot2.OnValueChanged -= OnSlotChanged;
             _active.OnValueChanged -= OnActiveChanged;
             _energy.OnValueChanged -= OnEnergyChanged;
             _maxEnergyVar.OnValueChanged -= OnEnergyChanged;
@@ -88,44 +93,75 @@ namespace LastDescent.Player
         }
 
         /// <inheritdoc/>
-        protected override void Bind(IPlayerIntent intent) => intent.SwapWeaponPressed += OnSwapPressed;
+        protected override void Bind(IPlayerIntent intent)
+        {
+            intent.SwapWeaponPressed += OnSwapPressed;
+            intent.SlotSelected += OnSlotSelected;
+        }
+
         /// <inheritdoc/>
-        protected override void Unbind(IPlayerIntent intent) => intent.SwapWeaponPressed -= OnSwapPressed;
+        protected override void Unbind(IPlayerIntent intent)
+        {
+            intent.SwapWeaponPressed -= OnSwapPressed;
+            intent.SlotSelected -= OnSlotSelected;
+        }
 
         private void OnSwapPressed()
         {
-            if (Avatar.CanAct) SwapRpc();
+            if (Avatar.CanAct && Avatar.Role != PlayerRole.Defender) SwapRpc();
+        }
+
+        // Keys 1-2-3 pick a weapon slot. The Defender's key 1 is its weapon; 2-4 belong to the TrapPlacer.
+        private void OnSlotSelected(int slot1Based)
+        {
+            if (!Avatar.CanAct) return;
+            if (Avatar.Role == PlayerRole.Defender) { if (slot1Based == 1) SelectRpc(0); return; }
+            if (slot1Based >= 1 && slot1Based <= SlotCount) SelectRpc((byte)(slot1Based - 1));
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void SwapRpc() => ServerSwap();
 
-        /// <summary>Server: switch to the other slot if it holds a weapon.</summary>
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void SelectRpc(byte slot) => ServerSelect(slot);
+
+        /// <summary>Server: switch to the next slot that holds a weapon.</summary>
         public void ServerSwap()
         {
             if (!IsServer) return;
-            int other = (_active.Value + 1) % SlotCount;
-            if (_weapons[other] != null) _active.Value = (byte)other;
+            for (int step = 1; step < SlotCount; step++)
+            {
+                int next = (_active.Value + step) % SlotCount;
+                if (_weapons[next] != null) { _active.Value = (byte)next; return; }
+            }
         }
 
-        /// <summary>True if at least one slot is empty.</summary>
-        public bool HasEmptySlot => FirstEmptySlot() >= 0;
+        /// <summary>Server: make <paramref name="slot"/> (0-based) active if it holds a weapon.</summary>
+        public void ServerSelect(int slot)
+        {
+            if (IsServer && slot >= 0 && slot < SlotCount && _weapons[slot] != null) _active.Value = (byte)slot;
+        }
+
+        /// <summary>True if a pickup can go into an empty slot (the Defender has only one).</summary>
+        public bool HasEmptySlot => Avatar && Avatar.Role == PlayerRole.Defender ? _weapons[0] == null : FirstEmptySlot() >= 0;
 
         /// <summary>
-        /// Server: take a weapon. Fills an empty slot (and switches to it), or replaces the active weapon and
-        /// drops the old one as a pickup. Returns false only for null.
+        /// Server: take a weapon. Fills an empty slot (and switches to it), or replaces the active advanced weapon
+        /// (slot 2 if the basic weapon is in hand) and drops the old one as a pickup. The Defender only swaps its
+        /// single weapon. Returns false only for null.
         /// </summary>
         public bool ServerReceive(WeaponDefinition weapon)
         {
             if (!IsServer || !weapon) return false;
-            int empty = FirstEmptySlot();
+            bool defender = Avatar.Role == PlayerRole.Defender;
+            int empty = defender ? (_weapons[0] == null ? 0 : -1) : FirstEmptySlot();
             if (empty >= 0)
             {
                 SetSlot(empty, weapon);
                 _active.Value = (byte)empty;
                 return true;
             }
-            int slot = _active.Value;
+            int slot = defender ? 0 : Mathf.Max(1, (int)_active.Value);
             var old = _weapons[slot]?.Definition;
             SetSlot(slot, weapon);
             if (old) ServerDropWeapon(old, (Vector2)transform.position + UnityEngine.Random.insideUnitCircle * 0.6f);
@@ -150,7 +186,7 @@ namespace LastDescent.Player
             return true;
         }
 
-        /// <summary>Server: replace both slots (role loadouts, debug).</summary>
+        /// <summary>Server: replace every slot (role loadouts, debug).</summary>
         public void ServerSetLoadout(params WeaponDefinition[] weapons)
         {
             if (!IsServer) return;
@@ -178,7 +214,7 @@ namespace LastDescent.Player
             return -1;
         }
 
-        private NetworkVariable<FixedString64Bytes> Slot(int i) => i == 0 ? _slot0 : _slot1;
+        private NetworkVariable<FixedString64Bytes> Slot(int i) => i switch { 0 => _slot0, 1 => _slot1, _ => _slot2 };
 
         private void SetSlot(int i, WeaponDefinition weapon)
         {

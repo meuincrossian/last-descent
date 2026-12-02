@@ -144,7 +144,7 @@ namespace LastDescent.Bot
             };
         }
 
-        private int Scrap => _wallet ? _wallet.Scrap : 0;
+        private int Scrap => _wallet ? _wallet.Get(Currency.Gold) : 0; // the Defender builds with gold
         private Vector2 Pos => transform.position;
         private Vector2 PartnerPos => _senses.Partner != null ? (Vector2)_senses.Partner.gameObject.transform.position : Pos;
 

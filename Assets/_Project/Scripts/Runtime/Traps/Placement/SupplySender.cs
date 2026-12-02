@@ -69,7 +69,7 @@ namespace LastDescent.Traps
             attacker = PlayerRegistry.WithRole(PlayerRole.Attacker);
             if (attacker == null || attacker.Wallet == null || attacker.Health == null || !attacker.Health.IsAlive) return BuildResult.NoAttacker;
             var wallet = _avatar.Wallet;
-            if (!wallet || !wallet.TrySpend(Currency.Scrap, _rules.SupplyScrapCost)) return BuildResult.NotEnoughScrap;
+            if (!wallet || !wallet.TrySpend(Currency.Gold, _rules.SupplyScrapCost)) return BuildResult.NotEnoughScrap;
 
             _readyAt = Time.time + _rules.SupplyCooldown;
             attacker.Wallet.Add(Currency.Gold, _rules.SupplyGold);

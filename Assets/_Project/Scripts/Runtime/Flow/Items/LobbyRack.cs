@@ -14,6 +14,8 @@ namespace LastDescent.Flow
         [SerializeField] private ItemPool _weapons;
         [SerializeField] private ItemPool _armors;
         [SerializeField] private SpriteRenderer _body;
+        [Tooltip("Gear pops out on the floor as this pickup (empty = handed straight to the player).")]
+        [SerializeField] private LastDescent.Player.ItemPickup _pickupPrefab;
 
         private NetworkList<ulong> _claimedBy;
 
@@ -36,17 +38,16 @@ namespace LastDescent.Flow
             var avatar = Interactors.Avatar(interactor);
             int slot = _claimedBy.Count;
             _claimedBy.Add(avatar.OwnerClientId + (avatar.IsBot ? 1000UL : 0UL));
-            GiveFrom(_weapons, slot, interactor);
-            GiveFrom(_armors, slot, interactor);
+            var items = new System.Collections.Generic.List<ItemDefinition>();
+            Pick(_weapons, slot, items);
+            Pick(_armors, slot, items);
+            ItemSpill.Spill(_pickupPrefab, items, transform.position, interactor);
             if (_body) PunchRpc();
         }
 
-        private static void GiveFrom(ItemPool pool, int slot, GameObject interactor)
+        private static void Pick(ItemPool pool, int slot, System.Collections.Generic.List<ItemDefinition> into)
         {
-            if (!pool || pool.Items.Count == 0) return;
-            var item = pool.Items[slot % pool.Items.Count];
-            if (!Interactors.Give(interactor, item))
-                Debug.LogWarning($"[Flow] Lobby rack: receiver refused {(item ? item.name : "null")}.");
+            if (pool && pool.Items.Count > 0) into.Add(pool.Items[slot % pool.Items.Count]);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

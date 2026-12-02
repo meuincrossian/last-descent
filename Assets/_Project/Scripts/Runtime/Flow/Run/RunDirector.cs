@@ -44,6 +44,7 @@ namespace LastDescent.Flow
         private readonly NetworkVariable<GuideStep> _guideStep = new(GuideStep.None);
         private readonly NetworkVariable<ushort> _doorMask = new();
         private readonly NetworkVariable<byte> _activeCorridor = new();
+        private readonly NetworkVariable<byte> _roundsCleared = new();
 
         // Server-only progress
         private readonly HashSet<IEnemySpawner> _subscribed = new();
@@ -61,6 +62,10 @@ namespace LastDescent.Flow
 
         /// <summary>Current phase (every machine).</summary>
         public RoundPhase Phase => IsSpawned ? _phase.Value : RoundPhase.Lobby;
+        /// <summary>Rounds won so far, 0..4 (HUD "PASS x/4"): easy room, medium room, hard room, boss.</summary>
+        public int RoundsCleared => IsSpawned ? _roundsCleared.Value : 0;
+        /// <summary>Every machine: <see cref="RoundsCleared"/> changed. Arg: new value.</summary>
+        public event System.Action<int> RoundsClearedChanged;
         /// <summary>Current guide step (every machine).</summary>
         public GuideStep GuideStep => IsSpawned ? _guideStep.Value : GuideStep.None;
         /// <summary>Team shard inventory.</summary>
@@ -89,6 +94,7 @@ namespace LastDescent.Flow
             _guideStep.OnValueChanged += OnGuideStepChanged;
             _doorMask.OnValueChanged += OnDoorMaskChanged;
             _activeCorridor.OnValueChanged += OnActiveCorridorChanged;
+            _roundsCleared.OnValueChanged += OnRoundsClearedChanged;
 
             if (IsServer)
             {
@@ -111,6 +117,7 @@ namespace LastDescent.Flow
             _guideStep.OnValueChanged -= OnGuideStepChanged;
             _doorMask.OnValueChanged -= OnDoorMaskChanged;
             _activeCorridor.OnValueChanged -= OnActiveCorridorChanged;
+            _roundsCleared.OnValueChanged -= OnRoundsClearedChanged;
             if (!IsServer) return;
             if (_survival) _survival.ServerTeamFailed -= ServerDefeat;
             SealCore.Destroyed -= OnCoreDestroyed;
@@ -157,8 +164,9 @@ namespace LastDescent.Flow
             switch (_phase.Value)
             {
                 case RoundPhase.Lobby:
-                    if (PlayerRegistry.All.Count >= (_tuning ? _tuning.MinPlayers : 2) && AllAliveIn(EasyRoom))
-                        SetPhase(RoundPhase.Round1Easy);
+                    if (PlayerRegistry.All.Count < (_tuning ? _tuning.MinPlayers : 2)) break;
+                    if (_tuning && _tuning.SkipOpeningRound) StartInCorridor();
+                    else if (AllAliveIn(EasyRoom)) SetPhase(RoundPhase.Round1Easy);
                     break;
                 case RoundPhase.RoleSplit: TickRoleSplit(); break;
                 case RoundPhase.Round2Medium:
@@ -177,8 +185,11 @@ namespace LastDescent.Flow
 
         // Lobby ────────────────────────────────────────────────
 
+        private void OnRoundsClearedChanged(byte previous, byte value) => RoundsClearedChanged?.Invoke(value);
+
         private void EnterLobby()
         {
+            _roundsCleared.Value = 0;
             CloseAllDoorsExcept(_map.Door(1, Exit), _map.Door(1, Entrance));
             _guideStep.Value = GuideStep.None;
             _activeCorridor.Value = 0;
@@ -196,6 +207,7 @@ namespace LastDescent.Flow
 
         private IEnumerator Round1Won()
         {
+            _roundsCleared.Value = 1;
             _busy = true;
             _shards.ServerReveal(ShardRules.Ember, _map.PillarPosition(EasyRoom));
             yield return new WaitForSeconds(Tune(t => t.ShardGlowSeconds, 1f) + ShardPickupVisual.FlySeconds + 0.4f);
@@ -203,6 +215,23 @@ namespace LastDescent.Flow
             NotifyRpc("The ground trembles... the dungeon is changing.", 3f);
             yield return new WaitForSeconds(Tune(t => t.TremorSeconds, 1.5f));
             _busy = false;
+            SetPhase(RoundPhase.RoleSplit);
+        }
+
+        // Opening skipped (prototype start) ───────────────────
+
+        /// <summary>
+        /// Both players start in corridor 2, in front of the role-split gate. The easy room counts as won:
+        /// its shard (Ember) is handed over at once and its pillar later feeds the Defender's corridor.
+        /// </summary>
+        private void StartInCorridor()
+        {
+            int i = 0;
+            foreach (var p in PlayerRegistry.All)
+                p.ServerTeleport(_tuning.CorridorStart + new Vector2(0f, (i++ - 0.5f) * 1.2f));
+            _roundsCleared.Value = 1;
+            _shards.ServerReveal(ShardRules.Ember, _tuning.CorridorStart + Vector2.up * 1.5f);
+            NotifyRpc("Run through the gate: the first one in becomes the Attacker!", 4f);
             SetPhase(RoundPhase.RoleSplit);
         }
 
@@ -269,6 +298,7 @@ namespace LastDescent.Flow
 
         private void Room3Won()
         {
+            _roundsCleared.Value = 2;
             _room3Cleared = true;
             StopPillar(EasyRoom, true);
             var core = SealCore.ForCorridor(2);
@@ -327,6 +357,7 @@ namespace LastDescent.Flow
 
         private IEnumerator Room4Won()
         {
+            _roundsCleared.Value = 3;
             _busy = true;
             _room4Cleared = true;
             _shards.ServerReveal(ShardRules.Crimson, _map.PillarPosition(HardRoom));
@@ -404,6 +435,7 @@ namespace LastDescent.Flow
 
         private void OnBossDefeated(Vector2 where)
         {
+            _roundsCleared.Value = 4;
             if (!IsServer || _bossDefeated || _phase.Value != RoundPhase.Round4Boss) return;
             _bossDefeated = true;
             StartCoroutine(Finale(where));

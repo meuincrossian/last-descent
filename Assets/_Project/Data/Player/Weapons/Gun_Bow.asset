@@ -21,7 +21,7 @@ MonoBehaviour:
   _rollWeight: 1
   _damage: 14
   _fireRate: 1.5
-  _energyCost: 0
+  _energyCost: 1
   _range: 13
   _knockback: 3
   _critChance: 0.2

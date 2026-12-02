@@ -39,6 +39,12 @@ namespace LastDescent.FX
         public static event Action<Vector2, float, DamageNumberKind> DamageNumberRequested;
         /// <summary>Raised by <see cref="Tremor"/>. Args: strength 0..1, seconds.</summary>
         public static event Action<float, float> TremorRequested;
+        /// <summary>Raised by <see cref="FloatText"/>. Args: position, text, color.</summary>
+        public static event Action<Vector2, string, Color> FloatTextRequested;
+
+        /// <summary>Show a short floating label (e.g. "+Shotgun" when an item pops out).</summary>
+        public static void FloatText(Vector2 position, string text, Color color) =>
+            FloatTextRequested?.Invoke(position, text, color);
 
         /// <summary>Spawn a pooled particle effect. <paramref name="direction"/> orients directional FX (sparks).</summary>
         public static void Spawn(FXType type, Vector2 position, Vector2 direction = default, float scale = 1f) =>
@@ -53,6 +59,6 @@ namespace LastDescent.FX
             TremorRequested?.Invoke(Mathf.Clamp01(strength), Mathf.Max(0.1f, seconds));
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { SpawnRequested = null; DamageNumberRequested = null; TremorRequested = null; }
+        private static void ResetStatics() { SpawnRequested = null; DamageNumberRequested = null; TremorRequested = null; FloatTextRequested = null; }
     }
 }

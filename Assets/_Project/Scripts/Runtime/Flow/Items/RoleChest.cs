@@ -7,13 +7,15 @@ namespace LastDescent.Flow
 {
     /// <summary>
     /// Chest that drops at the role split. Only the matching role can open it; contents are rolled from
-    /// an <see cref="ItemPool"/> on the server when opened and handed over through <see cref="IItemReceiver"/>.
+    /// an <see cref="ItemPool"/> on the server when opened and pop out on the floor for the opener to take.
     /// Spawned at runtime by the director (needs NetworkObject + prefab registration).
     /// </summary>
     public class RoleChest : NetworkBehaviour, IInteractable
     {
         [SerializeField] private PlayerRole _role = PlayerRole.Attacker;
         [SerializeField] private ItemPool _pool;
+        [Tooltip("Rolled items pop out on the floor as this pickup (empty = handed straight to the opener).")]
+        [SerializeField] private LastDescent.Player.ItemPickup _pickupPrefab;
         [SerializeField] private SpriteRenderer _body;
         [SerializeField] private Behaviour _glow;
         [SerializeField, Min(0f)] private float _dropHeight = 4f;
@@ -50,10 +52,9 @@ namespace LastDescent.Flow
             if (!IsServer || !CanInteract(interactor)) return;
             _opened.Value = true;
             if (!_pool) return;
-            int given = 0;
-            foreach (var item in _pool.Roll(Random.Range(int.MinValue, int.MaxValue)))
-                if (Interactors.Give(interactor, item)) given++;
-            if (given == 0) Debug.LogWarning($"[Flow] {name}: nothing could be given (empty pool or receiver refused).", this);
+            var items = _pool.Roll(Random.Range(int.MinValue, int.MaxValue));
+            int given = ItemSpill.Spill(_pickupPrefab, items, transform.position, interactor);
+            if (given == 0) Debug.LogWarning($"[Flow] {name}: nothing came out (empty pool or receiver refused).", this);
         }
 
         private void Drop()

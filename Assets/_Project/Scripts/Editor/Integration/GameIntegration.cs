@@ -56,6 +56,8 @@ namespace LastDescent.EditorTools
             PatchArmorPylon();
             PatchEnemyDrops();
             RegisterAllItems();
+            PatchItemPickups();
+            PatchHudDesign();
             RegisterNetworkPrefabs();
             AssetDatabase.SaveAssets();
             Debug.Log("[LD] Integration: assets done.");
@@ -126,6 +128,116 @@ namespace LastDescent.EditorTools
                 }
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
+        }
+
+        private const string ItemPickupPath = Prefabs + "/Player/Pickups/ItemPickup.prefab";
+
+        /// <summary>
+        /// Generic floor item: role chests and the lobby rack pop their gear out as these (Soul Knight style)
+        /// instead of putting it silently into the inventory. Built from the WeaponPickup prefab.
+        /// </summary>
+        [MenuItem("LastDescent/Build/Integration - item pickups")]
+        public static void PatchItemPickups()
+        {
+            if (!Load<GameObject>(ItemPickupPath))
+                AssetDatabase.CopyAsset($"{Prefabs}/Player/Pickups/WeaponPickup.prefab", ItemPickupPath);
+            EditPrefab(ItemPickupPath, root =>
+            {
+                root.name = "ItemPickup";
+                var weapon = root.GetComponent<LastDescent.Player.WeaponPickup>();
+                if (weapon) Object.DestroyImmediate(weapon);
+                var pickup = GetOrAdd<LastDescent.Player.ItemPickup>(root);
+                Set(pickup, "_itemDatabase", Load<ItemDatabase>($"{Data}/Player/PlayerItemDatabase.asset"));
+                Set(pickup, "_icon", root.GetComponentInChildren<SpriteRenderer>());
+            });
+            var prefab = Load<GameObject>(ItemPickupPath);
+            var no = prefab ? prefab.GetComponent<NetworkObject>() : null;
+            if (no) // a copied prefab must get its own network id
+            {
+                typeof(NetworkObject).GetMethod("OnValidate", System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(no, null);
+                EditorUtility.SetDirty(prefab);
+            }
+            var component = prefab ? prefab.GetComponent<LastDescent.Player.ItemPickup>() : null;
+            foreach (var path in new[] { $"{Prefabs}/Flow/RoleChest_Attack.prefab", $"{Prefabs}/Flow/RoleChest_Defense.prefab" })
+                EditPrefab(path, root => Set(root.GetComponent<LastDescent.Flow.RoleChest>(), "_pickupPrefab", component));
+            EditPrefab($"{Prefabs}/Flow/LobbyRack.prefab", root => Set(root.GetComponent<LastDescent.Flow.LobbyRack>(), "_pickupPrefab", component));
+            RegisterNetworkPrefabs();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Numbers and links for the HUD design rules (docs/ui/HUD-TECH-SPEC.md §7): 3 weapon slots with only the basic
+        /// weapon at start, energy 180, basic weapons free and advanced ones 1 energy per attack, Dash 4 s, Armor
+        /// skill on the player, potion 25 %, gold coins that fly to the killer, bot traps on keys 2-4.
+        /// </summary>
+        [MenuItem("LastDescent/Build/Integration - HUD design rules")]
+        public static void PatchHudDesign()
+        {
+            var db = Load<ItemDatabase>($"{Data}/Player/PlayerItemDatabase.asset");
+            var sword = Load<LastDescent.Player.WeaponDefinition>($"{Data}/Player/Weapons/Melee_Sword.asset");
+            EditPrefab($"{Prefabs}/Player/Player.prefab", root =>
+            {
+                var holder = root.GetComponent<LastDescent.Player.WeaponHolder>();
+                if (holder)
+                {
+                    var so = new SerializedObject(holder);
+                    var start = so.FindProperty("_startingWeapons");
+                    start.arraySize = LastDescent.Player.WeaponHolder.SlotCount;
+                    for (int i = 0; i < start.arraySize; i++) start.GetArrayElementAtIndex(i).objectReferenceValue = i == 0 ? sword : null;
+                    so.FindProperty("_maxEnergy").intValue = 180;
+                    so.FindProperty("_startEnergy").intValue = 180;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+                Set(root.GetComponent<TrapPlacer>(), "_itemDatabase", db);
+                GetOrAdd<LastDescent.Player.ArmorSkill>(root);
+            });
+            foreach (var path in Find("t:WeaponDefinition", $"{Data}/Player/Weapons"))
+            {
+                var w = AssetDatabase.LoadAssetAtPath<LastDescent.Player.WeaponDefinition>(path);
+                bool basic = w.name.StartsWith("Melee_"); // sword / dagger are the free starting weapons
+                Set(w, "_energyCost", basic ? 0 : 1);
+                EditorUtility.SetDirty(w);
+            }
+            var movement = Load<ScriptableObject>($"{Data}/Player/PlayerMovement.asset");
+            Set(movement, "_dodgeCooldown", 4f);
+            var potion = Load<ScriptableObject>($"{Data}/Player/Potion_Health.asset");
+            Set(potion, "_healFraction", 0.25f);
+            var coin = Load<GameObject>($"{Prefabs}/Player/Pickups/GoldPickup.prefab");
+            EditPrefab($"{Prefabs}/Player/Pickups/GoldPickup.prefab", root =>
+            {
+                var pickup = root.GetComponent<LastDescent.Player.CurrencyPickup>();
+                Set(pickup, "_magnetRadius", 40f); // gold always flies to its owner
+                Set(pickup, "_magnetSpeed", 14f);
+            });
+            foreach (var path in Find("t:EnemyDefinition", $"{Data}/Enemies"))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<EnemyDefinition>(path);
+                Set(def, "_goldPickup", coin);
+                EditorUtility.SetDirty(def);
+            }
+            var bot = Load<ScriptableObject>($"{Data}/Bot/BotSettings.asset");
+            if (bot)
+            {
+                var so = new SerializedObject(bot);
+                var slots = so.FindProperty("TrapSlots");
+                slots.arraySize = 3;
+                for (int i = 0; i < 3; i++) slots.GetArrayElementAtIndex(i).intValue = i + 2;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(bot);
+            }
+            EditPrefab($"{Prefabs}/Boss/Guardian.prefab", root =>
+            {
+                foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var vel = ps.velocityOverLifetime;
+                    if (!vel.enabled || vel.y.mode != ParticleSystemCurveMode.TwoConstants) continue;
+                    vel.x = new ParticleSystem.MinMaxCurve(vel.x.constant, vel.x.constant);
+                    vel.z = new ParticleSystem.MinMaxCurve(vel.z.constant, vel.z.constant);
+                }
+            });
+            AssetDatabase.SaveAssets();
+            Debug.Log("[LD] Integration: HUD design rules applied.");
         }
 
         /// <summary>One database for every item so ids resolve on every machine (weapons, potions, traps...).</summary>

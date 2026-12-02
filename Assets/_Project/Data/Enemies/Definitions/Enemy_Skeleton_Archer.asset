@@ -45,6 +45,7 @@ MonoBehaviour:
   _contactInterval: 0.8
   _deathDuration: 0.8
   _goldValue: 7
+  _goldPickup: {fileID: 3999227797261914590, guid: 170712b5a19e44d788c71289c4b1ca6a, type: 3}
   _scrapValue: 4
   _dropTable:
   - Label: Energy orb (Attacker ammo)

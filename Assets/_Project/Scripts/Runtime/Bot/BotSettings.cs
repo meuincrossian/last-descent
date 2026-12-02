@@ -54,7 +54,7 @@ namespace LastDescent.Bot
         [Tooltip("Seconds between build attempts.")]
         [Min(0f)] public float BuildInterval = 1.5f;
         [Tooltip("Trap slots (1-6) the bot cycles through.")]
-        public int[] TrapSlots = { 1, 2, 3 };
+        public int[] TrapSlots = { 2, 3, 4 };
         [Tooltip("Trap grid cell size (must match the Traps feature).")]
         [Min(0.1f)] public float CellSize = 1f;
         [Tooltip("Grid origin (cells are aligned to it).")]

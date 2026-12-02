@@ -43,7 +43,10 @@ namespace LastDescent.Traps
         [SerializeField] private Sprite _ghostSprite;
         [Tooltip("Cells covered, relative to the anchor cell under the cursor.")]
         [SerializeField] private Vector2Int[] _footprint = { Vector2Int.zero };
+        [Tooltip("Price of one placement, paid in gold (HUD design: traps are bought with gold).")]
         [SerializeField, Min(0)] private int _scrapCost = 20;
+        [Tooltip("Seconds before this trap slot can place again (HUD design: traps recharge over time).")]
+        [SerializeField, Min(0f)] private float _placeCooldown = 6f;
         [Tooltip("Fraction of the invested scrap returned when sold.")]
         [SerializeField, Range(0f, 1f)] private float _sellRefund = 0.5f;
         [Tooltip("Level 1..N stats. Max level = number of entries.")]
@@ -57,8 +60,12 @@ namespace LastDescent.Traps
         public Sprite GhostSprite => _ghostSprite ? _ghostSprite : Icon;
         /// <summary>Cells covered relative to the anchor.</summary>
         public IReadOnlyList<Vector2Int> Footprint => _footprint;
-        /// <summary>Scrap to build.</summary>
+        /// <summary>Gold to build (field kept as scrapCost for existing data).</summary>
         public int ScrapCost => _scrapCost;
+        /// <summary>Gold to build.</summary>
+        public int Price => _scrapCost;
+        /// <summary>Seconds a trap slot recharges after placing this trap.</summary>
+        public float PlaceCooldown => _placeCooldown;
         /// <summary>Fraction of invested scrap refunded on sale.</summary>
         public float SellRefund => _sellRefund;
         /// <summary>Highest level.</summary>

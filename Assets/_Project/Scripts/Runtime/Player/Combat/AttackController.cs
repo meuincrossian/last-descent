@@ -18,6 +18,7 @@ namespace LastDescent.Player
 
         private WeaponHolder _holder;
         private AutoAim _aim;
+        private IAttackBlocker[] _blockers = System.Array.Empty<IAttackBlocker>();
 
         /// <summary>Raised on every machine after an attack happened. Args: aim direction, weapon data.</summary>
         public event Action<Vector2, WeaponDefinition> Attacked;
@@ -28,11 +29,18 @@ namespace LastDescent.Player
             base.Awake();
             _holder = GetComponent<WeaponHolder>();
             _aim = GetComponent<AutoAim>();
+            _blockers = GetComponents<IAttackBlocker>();
+        }
+
+        private bool Blocked()
+        {
+            foreach (var b in _blockers) if (b.BlocksAttack) return true;
+            return false;
         }
 
         private void Update()
         {
-            if (!Avatar.IsDriver || Intent == null || !Intent.FireHeld || !Avatar.CanAct) return;
+            if (!Avatar.IsDriver || Intent == null || !Intent.FireHeld || !Avatar.CanAct || Blocked()) return;
             var weapon = _holder.ActiveWeapon;
             if (weapon == null) return;
             double now = Time.timeAsDouble;
