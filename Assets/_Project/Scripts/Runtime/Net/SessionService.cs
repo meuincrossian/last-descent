@@ -116,6 +116,16 @@ namespace LastDescent.Net
             return "p" + Guid.NewGuid().ToString("N").Substring(0, 12);
         }
 
+        /// <summary>
+        /// Relay over secure WebSockets on every platform: browsers (WebGL) can only use WebSockets, and host and
+        /// client must use the same protocol, so desktop builds use it too and a web player can join a Mac/Windows host.
+        /// </summary>
+        private NetworkOptions RelayOverWebSockets()
+        {
+            if (_manager && _manager.TryGetComponent(out UnityTransport transport)) transport.UseWebSockets = true;
+            return new NetworkOptions { RelayProtocol = RelayProtocol.WSS };
+        }
+
         /// <summary>Create a private online session for 2 players over Relay and start hosting. Returns the join code, or null.</summary>
         public async Task<string> CreateSessionAsync()
         {
@@ -127,13 +137,15 @@ namespace LastDescent.Net
             try
             {
                 var options = new SessionOptions { MaxPlayers = NetworkBootstrap.MaxPlayers, IsPrivate = true }
-                    .WithRelayNetwork();
+                    .WithRelayNetwork()
+                    .WithNetworkOptions(RelayOverWebSockets());
                 // The Sessions package configures UnityTransport for Relay and calls NetworkManager.StartHost().
                 _session = await MultiplayerService.Instance.CreateSessionAsync(options);
                 Watch(_session);
                 JoinCode = _session.Code ?? string.Empty;
                 SetState(SessionState.Hosting);
                 JoinCodeReady?.Invoke(JoinCode);
+                Debug.Log($"[LD] Session created, join code {JoinCode}");
                 GameEvents.RaiseNotify($"Join code: {JoinCode}", 6f);
                 return JoinCode;
             }
@@ -162,7 +174,8 @@ namespace LastDescent.Net
             try
             {
                 // The Sessions package configures Relay and calls NetworkManager.StartClient().
-                _session = await MultiplayerService.Instance.JoinSessionByCodeAsync(clean);
+                _session = await MultiplayerService.Instance.JoinSessionByCodeAsync(clean,
+                    new JoinSessionOptions().WithNetworkOptions(RelayOverWebSockets()));
                 Watch(_session);
                 JoinCode = clean;
                 SetState(SessionState.Client);
@@ -177,10 +190,18 @@ namespace LastDescent.Net
             }
         }
 
-        /// <summary>Start an offline host on the loopback address; PlayerSpawner adds the bot teammate. No services needed.</summary>
+        /// <summary>
+        /// Start an offline host on the loopback address; PlayerSpawner adds the bot teammate. No services needed.
+        /// In a browser (WebGL) a page cannot listen on a port, so the solo host runs through a private Relay
+        /// session instead (starts asynchronously; the state goes Connecting → Solo).
+        /// </summary>
         public bool StartSoloWithBot()
         {
             if (!CanStart()) return false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _ = StartSoloOverRelayAsync();
+            return true;
+#endif
             if (!_manager.TryGetComponent(out UnityTransport transport))
             {
                 Fail("NetworkManager has no UnityTransport.");
@@ -188,6 +209,7 @@ namespace LastDescent.Net
             }
 
             Mode = NetMode.Solo; // Set before StartHost: approval and PlayerSpawner read it.
+            transport.UseWebSockets = false; // local loopback host (online sessions switch it on)
             for (ushort i = 0; i < 4; i++)
             {
                 transport.SetConnectionData(true, "127.0.0.1", (ushort)(_soloPort + i), "127.0.0.1");
@@ -202,6 +224,29 @@ namespace LastDescent.Net
             Mode = NetMode.None;
             Fail("Could not start a local host (ports in use?).");
             return false;
+        }
+
+        private async Task StartSoloOverRelayAsync()
+        {
+            if (!await InitializeAsync()) return;
+            SetState(SessionState.Connecting);
+            Mode = NetMode.Solo; // before the host starts: approval rejects joiners and PlayerSpawner adds the bot
+            try
+            {
+                var options = new SessionOptions { MaxPlayers = NetworkBootstrap.MaxPlayers, IsPrivate = true }
+                    .WithRelayNetwork()
+                    .WithNetworkOptions(RelayOverWebSockets());
+                _session = await MultiplayerService.Instance.CreateSessionAsync(options);
+                Watch(_session);
+                JoinCode = string.Empty;
+                SetState(SessionState.Solo);
+            }
+            catch (Exception e)
+            {
+                Mode = NetMode.None;
+                SetState(SessionState.Offline);
+                Fail($"Could not start the solo game: {Describe(e)}");
+            }
         }
 
         /// <summary>Leave the session or stop the solo host, then reload the scene for a clean start.</summary>

@@ -39,7 +39,7 @@ namespace LastDescent.DebugTools
         private string _code = "";
         private string _error = "";
         private bool _busy, _showGuide = true, _pausePanel;
-        private GUIStyle _title, _small, _body, _card, _button, _field, _banner;
+        private GUIStyle _title, _small, _body, _card, _button, _field, _banner, _pin;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -215,10 +215,11 @@ namespace LastDescent.DebugTools
 
         private void DrawWaiting(float w)
         {
-            var r = new Rect(w * 0.5f - 330f, 24f, 660f, 120f);
+            var r = new Rect(w * 0.5f - 330f, 150f, 660f, 170f); // below the HUD's top bar
             GUI.Box(r, GUIContent.none, _banner);
             GUILayout.BeginArea(new Rect(r.x + 16f, r.y + 10f, r.width - 32f, r.height - 20f));
-            GUILayout.Label($"Mã phòng: <b><size=34>{_service.JoinCode}</size></b>", _body);
+            GUILayout.Label("Mã phòng:", _body);
+            GUILayout.Label(_service.JoinCode, _pin);
             GUILayout.Label("Gửi mã này cho bạn. Đang chờ người chơi thứ 2… (1/2)", _body);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Sao chép mã", _button, GUILayout.Width(180f))) GUIUtility.systemCopyBuffer = _service.JoinCode;
@@ -255,6 +256,9 @@ namespace LastDescent.DebugTools
         private void InitStyles()
         {
             if (_title != null) return;
+            // Unity's built-in IMGUI font has no Vietnamese glyphs in WebGL (no OS font fallback in a browser).
+            var font = Resources.Load<Font>("Fonts/MenuFont");
+            if (font) GUI.skin.font = font;
             _title = new GUIStyle(GUI.skin.label) { fontSize = 52, fontStyle = FontStyle.Bold, richText = true };
             _title.normal.textColor = new Color(1f, 0.85f, 0.45f);
             _small = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, richText = true };
@@ -265,6 +269,8 @@ namespace LastDescent.DebugTools
             _card.normal.textColor = Color.white;
             _button = new GUIStyle(GUI.skin.button) { fontSize = 18, fixedHeight = 42f };
             _field = new GUIStyle(GUI.skin.textField) { fontSize = 22, fixedHeight = 42f, alignment = TextAnchor.MiddleCenter };
+            _pin = new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            _pin.normal.textColor = new Color(1f, 0.85f, 0.45f);
             _banner = new GUIStyle(GUI.skin.box);
             var bg = new Texture2D(1, 1);
             bg.SetPixel(0, 0, new Color(0.08f, 0.07f, 0.1f, 0.94f));
