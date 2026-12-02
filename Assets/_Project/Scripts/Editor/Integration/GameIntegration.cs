@@ -182,7 +182,8 @@ namespace LastDescent.EditorTools
                 Set(ps, "_playerPrefab", Load<GameObject>($"{Prefabs}/Player/Player.prefab"));
                 Set(ps, "_botPrefab", Load<GameObject>($"{Prefabs}/Bot/PlayerBot.prefab"));
             }
-            Instantiate($"{Prefabs}/CameraSystem/CameraRig.prefab", systems.transform);
+            var rig = Instantiate($"{Prefabs}/CameraSystem/CameraRig.prefab", systems.transform);
+            PlaceRigAtSpawn(rig);
             Instantiate($"{Prefabs}/FX/PresentationFX.prefab", systems.transform);
             Instantiate($"{Prefabs}/Audio/AudioService.prefab", systems.transform);
             new GameObject("GameTime", typeof(GameTime)).transform.SetParent(systems.transform);
@@ -230,6 +231,15 @@ namespace LastDescent.EditorTools
 
         private static IEnumerable<string> Find(string filter, string folder) =>
             AssetDatabase.FindAssets(filter, new[] { folder }).Select(AssetDatabase.GUIDToAssetPath);
+
+        /// <summary>Start the camera over the lobby spawn, so the Game view shows the map before anyone spawns.</summary>
+        public static void PlaceRigAtSpawn(GameObject rig)
+        {
+            var spawn = GameObject.Find("PlayerStart_r1_0");
+            if (!rig || !spawn) return;
+            var p = spawn.transform.position;
+            rig.transform.position = new Vector3(p.x, p.y, 0f);
+        }
 
         private static GameObject Instantiate(string prefabPath, Transform parent)
         {
