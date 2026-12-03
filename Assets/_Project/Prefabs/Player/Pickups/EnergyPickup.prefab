@@ -204,8 +204,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Player.EnergyPickup
   ShowTopMostFoldoutHeaderGroup: 1
-  _magnetRadius: 2.5
-  _magnetSpeed: 9
+  _magnetRadius: 8
+  _magnetSpeed: 12
+  _magnetAcceleration: 30
+  _collectRadius: 0.9
   _collectDelay: 0.35
   _lifetime: 0
   _amount: 15

@@ -125,7 +125,8 @@ namespace LastDescent.DebugTools
             _move = Steer(me, goal, stop);
             _pointer = goal;
 
-            if (_shotEvery > 0f && Time.time >= _nextShot)
+            // Editor only: a build's working directory is inside the app bundle (read-only on macOS).
+            if (Application.isEditor && _shotEvery > 0f && Time.time >= _nextShot)
             {
                 _nextShot = Time.time + _shotEvery;
                 System.IO.Directory.CreateDirectory("Logs/Demo");

@@ -4,9 +4,9 @@ using UnityEngine;
 namespace LastDescent.Flow
 {
     /// <summary>
-    /// Static glowing rune line on the floor from one point to another (GDD "Dấu Sáng Ấn Thạch").
-    /// It never follows a player. LineRenderer with a tiled rune texture that slowly shimmers,
-    /// plus small particles spread along its length. Local visual only.
+    /// Glowing rune line on the floor (GDD "Dấu Sáng Ấn Thạch") from the local player to the next objective;
+    /// <see cref="GuideDirector"/> moves its start with the player every frame (<see cref="SetEnds"/>).
+    /// LineRenderer with a tiled rune texture that slowly shimmers, plus small particles along it. Local visual only.
     /// </summary>
     [RequireComponent(typeof(LineRenderer))]
     public class GuideLine : MonoBehaviour
@@ -44,16 +44,25 @@ namespace LastDescent.Flow
             if (IsShown && _material) _material.mainTextureOffset = new Vector2(-Time.time * _scrollSpeed, 0f);
         }
 
-        /// <summary>Show the line from <paramref name="from"/> to <paramref name="to"/>.</summary>
+        /// <summary>Show the line from <paramref name="from"/> to <paramref name="to"/> (fades in).</summary>
         public void Show(Vector3 from, Vector3 to)
+        {
+            bool wasShown = IsShown;
+            SetEnds(from, to);
+            _line.enabled = true;
+            IsShown = true;
+            if (_motes) _motes.Play();
+            if (!wasShown) FadeTo(1f, null);
+        }
+
+        /// <summary>Move both ends without restarting the fade (called every frame while following the player).</summary>
+        public void SetEnds(Vector3 from, Vector3 to)
         {
             from.z = to.z = 0f;
             _line.SetPosition(0, from);
             _line.SetPosition(1, to);
             float length = Vector3.Distance(from, to);
             _line.textureScale = new Vector2(1f / _tileLength, 1f);
-            _line.enabled = true;
-            IsShown = true;
 
             if (_motes)
             {
@@ -65,9 +74,7 @@ namespace LastDescent.Flow
                 shape.scale = new Vector3(length, _width, 0.1f);
                 var emission = _motes.emission;
                 emission.rateOverTime = Mathf.Clamp(length * 2f, 4f, 60f);
-                _motes.Play();
             }
-            FadeTo(1f, null);
         }
 
         /// <summary>Fade out and hide.</summary>

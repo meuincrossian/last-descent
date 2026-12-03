@@ -43,17 +43,25 @@ namespace LastDescent.Tests.PlayMode
             yield return WaitUntil(() => PlayerRegistry.All.Count == 2, 10f, "Expected human + bot players");
             Assert.AreEqual(1, PlayerRegistry.All.Count(p => p.IsBot), "Exactly one bot expected");
 
-            // Prototype start: no lobby/easy room, straight to the role-split corridor with shard I in hand.
+            // Prototype start: no lobby/easy room, straight to the role-split corridor. Shard I comes at the gate.
             yield return WaitUntil(() => RunDirector.Instance && RunDirector.Instance.Phase == RoundPhase.RoleSplit,
                 10f, "Run did not start in the role-split corridor");
             var human = PlayerRegistry.All.First(p => !p.IsBot);
             Assert.Less(Mathf.Abs(human.gameObject.transform.position.x - 68f), 6f, "Players should start in corridor 2");
-            Assert.AreEqual(1, RunDirector.Instance.RoundsCleared);
-            yield return WaitUntil(() => RunDirector.Instance.Shards.Has(0), 10f, "Shard I (Ember) not granted at start");
+            Assert.AreEqual(0, RunDirector.Instance.RoundsCleared, "Nothing is cleared on spawn");
+            Assert.IsFalse(RunDirector.Instance.Shards.Has(0), "Shard I must not be given on spawn");
 
             human.ServerTeleport(new Vector2(79f, 33.5f));
             yield return WaitUntil(() => RunDirector.Instance.Phase == RoundPhase.Round2Medium, 10f, "Role split did not happen");
             Assert.AreEqual(PlayerRole.Attacker, human.Role);
+            Assert.AreEqual(1, RunDirector.Instance.RoundsCleared);
+            yield return WaitUntil(() => RunDirector.Instance.Shards.Has(0), 10f, "Shard I (Ember) not granted at the gate");
+
+            // The Defender starts with three traps, so keys 2-4 work without opening the chest.
+            var defender = PlayerRegistry.All.First(p => p.Role == PlayerRole.Defender);
+            var placer = defender.gameObject.GetComponent<LastDescent.Traps.TrapPlacer>();
+            for (int i = 0; i < LastDescent.Traps.TrapPlacer.TrapSlotCount; i++)
+                Assert.IsNotNull(placer.GetTrap(i), $"Defender trap slot {i + 1} is empty");
         }
 
         [UnityTest, Timeout(420000)]

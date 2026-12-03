@@ -15,6 +15,10 @@ namespace LastDescent.Player
     {
         [SerializeField, Min(0f)] private float _magnetRadius = 2.5f;
         [SerializeField, Min(0f)] private float _magnetSpeed = 9f;
+        [Tooltip("Extra speed per second while flying to a player, so it always catches up.")]
+        [SerializeField, Min(0f)] private float _magnetAcceleration = 30f;
+        [Tooltip("Collected when this close to an eligible player's centre (bigger than the trigger: easy to pick up).")]
+        [SerializeField, Min(0f)] private float _collectRadius = 0.9f;
         [Tooltip("Seconds after spawning before it can be collected (lets the drop 'pop' first).")]
         [SerializeField, Min(0f)] private float _collectDelay = 0.35f;
         [Tooltip("Despawn after this many seconds (0 = never).")]
@@ -24,7 +28,7 @@ namespace LastDescent.Player
         private float _spawnTime;
         private IPlayerAvatar _recipient;
         private bool _collected;
-
+        private float _magnetTime;
         /// <summary>Only this player may take it (null = anyone).</summary>
         public IPlayerAvatar Recipient => _recipient;
         /// <summary>Whether the magnet pulls it.</summary>
@@ -43,6 +47,7 @@ namespace LastDescent.Player
         {
             _spawnTime = Time.time;
             _collected = false;
+            _magnetTime = 0f;
         }
 
         /// <summary>Server: only <paramref name="player"/> may collect it (e.g. the killer gets the gold).</summary>
@@ -75,23 +80,42 @@ namespace LastDescent.Player
         {
             if (!IsSpawned || !IsServer) return;
             if (_lifetime > 0f && Time.time > _spawnTime + _lifetime) { NetworkObject.Despawn(); return; }
-            _body.linearVelocity = Vector2.MoveTowards(_body.linearVelocity, MagnetVelocity(), 40f * Time.fixedDeltaTime);
+            if (!Ready) return;
+
+            var target = Nearest(Mathf.Max(UsesMagnet ? _magnetRadius : 0f, _collectRadius), out float distance);
+            if (target != null && distance <= _collectRadius && CollectOnTouch(target) && ServerCollect(target)) return;
+
+            if (target != null && UsesMagnet && distance <= _magnetRadius)
+            {
+                // Fly straight at the player and keep speeding up: no orbiting, it always arrives.
+                _magnetTime += Time.fixedDeltaTime;
+                Vector2 to = Aim(target) - _body.position;
+                float speed = _magnetSpeed + _magnetAcceleration * _magnetTime;
+                float step = speed * Time.fixedDeltaTime;
+                _body.linearVelocity = to.sqrMagnitude <= step * step ? to / Time.fixedDeltaTime : to.normalized * speed;
+            }
+            else
+            {
+                _magnetTime = 0f;
+                _body.linearVelocity = Vector2.MoveTowards(_body.linearVelocity, Vector2.zero, 20f * Time.fixedDeltaTime);
+            }
         }
 
-        private Vector2 MagnetVelocity()
+        private static Vector2 Aim(IPlayerAvatar player) => (Vector2)player.gameObject.transform.position + Vector2.up * 0.3f;
+
+        // Nearest player that may take it, within range. distance = to the player's aim point.
+        private IPlayerAvatar Nearest(float range, out float distance)
         {
-            if (!UsesMagnet || !Ready) return Vector2.zero;
             IPlayerAvatar best = null;
-            float bestSq = _magnetRadius * _magnetRadius;
+            float bestSq = range * range;
             foreach (var p in PlayerRegistry.All)
             {
                 if (!CanBeCollectedBy(p)) continue;
-                float sq = ((Vector2)p.gameObject.transform.position - _body.position).sqrMagnitude;
+                float sq = (Aim(p) - _body.position).sqrMagnitude;
                 if (sq <= bestSq) { bestSq = sq; best = p; }
             }
-            if (best == null) return Vector2.zero;
-            Vector2 to = (Vector2)best.gameObject.transform.position + Vector2.up * 0.3f - _body.position;
-            return to.normalized * _magnetSpeed;
+            distance = best != null ? Mathf.Sqrt(bestSq) : float.MaxValue;
+            return best;
         }
 
         private void OnTriggerEnter2D(Collider2D other) => TryCollectFrom(other);

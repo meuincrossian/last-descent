@@ -250,14 +250,16 @@ namespace LastDescent.Traps
             if (player == gameObject && role == PlayerRole.Defender) GrantStart();
         }
 
-        // Starting gold for the Defender; a bot Defender also gets the first three catalog traps (it opens no chest).
+        // Starting gold and the first three catalog traps for the Defender (human or bot), so keys 2-4 work at once;
+        // the defense chest and the Trader swap them for others. (Playtest 1: empty slots read as "can't place".)
         private void GrantStart()
         {
             if (_grantedStart) return;
             _grantedStart = true;
             if (_wallet && _loadout && _loadout.Rules) _wallet.Add(Currency.Gold, _loadout.Rules.StartingScrap);
-            if (_avatar != null && _avatar.IsBot && _loadout)
-                for (int i = 0; i < TrapSlotCount; i++) SetTrap(i, _loadout.Get(i));
+            if (_loadout)
+                for (int i = 0; i < TrapSlotCount; i++)
+                    if (_traps[i] == null) SetTrap(i, _loadout.Get(i));
         }
 
         private NetworkVariable<FixedString64Bytes> SlotVar(int i) => i switch { 0 => _trap0, 1 => _trap1, _ => _trap2 };

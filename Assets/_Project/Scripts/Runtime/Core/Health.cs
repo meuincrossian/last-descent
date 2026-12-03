@@ -12,6 +12,8 @@ namespace LastDescent.Core
     [DisallowMultipleComponent]
     public class Health : NetworkBehaviour, IDamageable
     {
+        [Tooltip("Damage per point when a map hazard calls TakeDamage(int) (spikes deal 1 point per hit).")]
+        [SerializeField, Min(0f)] private float _hazardDamageScale = 8f;
         [SerializeField] private Team _team = Team.Enemy;
         [SerializeField, Min(1f)] private float _maxHealth = 100f;
         [Tooltip("Seconds of invulnerability after taking a hit (players use this, enemies keep 0).")]
@@ -102,6 +104,13 @@ namespace LastDescent.Core
             sent.Amount = amount;
             HitClientRpc(sent);
         }
+
+        /// <summary>
+        /// Map hazards from the AncientDungeon pack (e.g. SpikeTrap) send <c>TakeDamage(int)</c> by SendMessage on every
+        /// machine; only the server applies it, scaled by <see cref="_hazardDamageScale"/> (the pack uses 1-point hits).
+        /// </summary>
+        public void TakeDamage(int amount) =>
+            ApplyDamage(new DamageInfo(amount * _hazardDamageScale, Vector2.zero, Team.Neutral));
 
         /// <summary>Server: restore HP (clamped to max).</summary>
         public void Heal(float amount)

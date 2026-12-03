@@ -339,6 +339,94 @@ namespace LastDescent.EditorTools
 
         // ---------------------------------------------------------------- helpers
 
+        /// <summary>
+        /// Playtest 1 fixes (data side): brighter map, visible projectiles (they sat on the Default sorting layer,
+        /// under the floor), energy orbs that fly to the player, slower fire rates, and the potion drink animation.
+        /// </summary>
+        [MenuItem("LastDescent/Integration/Patch Playtest 1")]
+        public static void PatchPlaytest1()
+        {
+            var unlit = Load<Material>("Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat");
+            int objectsLayer = SortingLayer.NameToID("Objects");
+
+            // Player projectiles: cool white/cyan so they never read as gold; arrows pale and bright.
+            var playerShots = new (string name, Color color, float scale)[]
+            {
+                ("Bullet", new Color(0.55f, 1f, 1f), 1.8f), ("Pellet", new Color(0.55f, 1f, 1f), 1.8f),
+                ("Arrow", new Color(1f, 1f, 0.9f), 1.4f), ("Cannonball", new Color(0.8f, 0.95f, 1f), 1.3f),
+            };
+            foreach (var (name, color, scale) in playerShots)
+                EditPrefab($"{Prefabs}/Player/Projectiles/{name}.prefab", root => StyleProjectile(root, unlit, objectsLayer, color, scale));
+            // Enemy arrows: brighter but warm red, so players tell them from their own shots.
+            foreach (var name in new[] { "EnemyArrow", "EnemyBoneArrow" })
+                EditPrefab($"{Prefabs}/Enemies/{name}.prefab", root => StyleProjectile(root, unlit, objectsLayer, new Color(1f, 0.55f, 0.45f), 1.3f));
+
+            EditPrefab($"{Prefabs}/Player/Pickups/EnergyPickup.prefab", root =>
+            {
+                var pickup = root.GetComponent<LastDescent.Player.Pickup>();
+                Set(pickup, "_magnetRadius", 8f);
+                Set(pickup, "_magnetSpeed", 12f);
+            });
+
+            // Fire rates down ~40% (shots per second): less spam, each shot matters more.
+            var rates = new Dictionary<string, float>
+            {
+                ["Gun_Pistol"] = 2.5f, ["Gun_Rifle"] = 5f, ["Gun_Bow"] = 1.1f, ["Gun_Shotgun"] = 1f, ["Gun_Cannon"] = 0.55f,
+            };
+            foreach (var path in Find("t:WeaponDefinition", $"{Data}/Player/Weapons"))
+            {
+                var w = AssetDatabase.LoadAssetAtPath<LastDescent.Player.WeaponDefinition>(path);
+                if (w && rates.TryGetValue(w.name, out float rate)) { Set(w, "_fireRate", rate); EditorUtility.SetDirty(w); }
+            }
+
+            var bottle = AssetDatabase.LoadAllAssetsAtPath("Assets/_Project/UI/Art/Pickup_Potion.png").OfType<Sprite>().FirstOrDefault();
+            EditPrefab($"{Prefabs}/Player/Player.prefab", root =>
+            {
+                var anim = GetOrAdd<LastDescent.Player.PotionDrinkAnimation>(root);
+                Set(anim, "_bottle", bottle);
+                Set(anim, "_unlitMaterial", unlit);
+            });
+
+            // Map brightness: the global 2D light was 0.42.
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            foreach (var light in Object.FindObjectsByType<UnityEngine.Rendering.Universal.Light2D>(FindObjectsInactive.Include))
+                if (light.lightType == UnityEngine.Rendering.Universal.Light2D.LightType.Global)
+                {
+                    light.intensity = 0.85f;
+                    EditorUtility.SetDirty(light);
+                }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[LD] Integration: playtest 1 patch applied.");
+        }
+
+        private static void StyleProjectile(GameObject root, Material unlit, int sortingLayer, Color color, float scale)
+        {
+            foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (unlit) sr.sharedMaterial = unlit;
+                sr.sortingLayerID = sortingLayer;
+                sr.sortingOrder = 120;
+                sr.color = color;
+                sr.transform.localScale = Vector3.one * scale;
+            }
+            var trail = GetOrAdd<TrailRenderer>(root);
+            trail.time = 0.12f;
+            trail.minVertexDistance = 0.05f;
+            trail.widthMultiplier = 0.14f * scale;
+            trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            trail.colorGradient = new Gradient
+            {
+                colorKeys = new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
+                alphaKeys = new[] { new GradientAlphaKey(0.8f, 0f), new GradientAlphaKey(0f, 1f) },
+            };
+            if (unlit) trail.sharedMaterial = unlit;
+            trail.sortingLayerID = sortingLayer;
+            trail.sortingOrder = 119;
+            trail.emitting = true;
+        }
+
         private static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
 
         private static IEnumerable<string> Find(string filter, string folder) =>

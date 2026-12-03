@@ -54,9 +54,13 @@ namespace LastDescent.DebugTools
         //   -ld-host -ld-codefile <path>   create a room and write its PIN to the file
         //   -ld-joinfile <path>            wait for that file, then join with the PIN in it
         //   -ld-shot <path> [-ld-shotdelay <s>]  save a screenshot after the delay (default 10 s)
-        private string _autoJoinFile, _autoCodeFile, _shotPath;
-        private bool _autoHost, _autoDone, _shotDone, _codeWritten;
-        private float _shotAt = 10f;
+        //   -ld-shotevery <s> -ld-shotcount <n>  then keep saving <path>_1.png .. _n.png every <s> seconds
+        //   -ld-solo / -ld-demo                  start Solo with Bot / let DemoAutopilot play the local player
+        //   -ld-gun <WeaponDefinition name>      give that gun to the local player once they are the Attacker
+        private string _autoJoinFile, _autoCodeFile, _shotPath, _autoGun;
+        private bool _autoHost, _autoSolo, _autoDemo, _autoDone, _shotDone, _codeWritten;
+        private float _shotAt = 10f, _shotEvery;
+        private int _shotCount, _shotIndex;
 
         private void Start()
         {
@@ -71,6 +75,11 @@ namespace LastDescent.DebugTools
                     case "-ld-joinfile": _autoJoinFile = next; break;
                     case "-ld-shot": _shotPath = next; break;
                     case "-ld-shotdelay": float.TryParse(next, out _shotAt); break;
+                    case "-ld-shotevery": float.TryParse(next, out _shotEvery); break;
+                    case "-ld-shotcount": int.TryParse(next, out _shotCount); break;
+                    case "-ld-solo": _autoSolo = true; break;
+                    case "-ld-demo": _autoDemo = true; break;
+                    case "-ld-gun": _autoGun = next; break;
                 }
             }
         }
@@ -81,6 +90,7 @@ namespace LastDescent.DebugTools
             if (!_autoDone && _service.State == SessionState.Offline && Time.realtimeSinceStartup > 2f)
             {
                 if (_autoHost) { _autoDone = true; Run(_service.CreateSessionAsync()); }
+                else if (_autoSolo) { _autoDone = true; _service.StartSoloWithBot(); }
                 else if (!string.IsNullOrEmpty(_autoJoinFile) && System.IO.File.Exists(_autoJoinFile))
                 {
                     _autoDone = true;
@@ -93,11 +103,33 @@ namespace LastDescent.DebugTools
                 _codeWritten = true;
                 System.IO.File.WriteAllText(_autoCodeFile, _service.JoinCode);
             }
+            if (_autoDemo && _service.State == SessionState.Solo)
+            {
+                var demo = FindAnyObjectByType<DemoAutopilot>();
+                if (demo && !demo.Active) demo.Begin();
+            }
+            if (!string.IsNullOrEmpty(_autoGun) && _service.State == SessionState.Solo) GiveGun();
+            if (_shotDone && _shotIndex < _shotCount && _shotEvery > 0f && Time.realtimeSinceStartup > _shotAt + _shotEvery * (_shotIndex + 1))
+            {
+                _shotIndex++;
+                ScreenCapture.CaptureScreenshot(_shotPath.Replace(".png", $"_{_shotIndex}.png"));
+            }
             if (!_shotDone && !string.IsNullOrEmpty(_shotPath) && Time.realtimeSinceStartup > _shotAt)
             {
                 _shotDone = true;
                 ScreenCapture.CaptureScreenshot(_shotPath);
                 Debug.Log($"[LD] RoomMenu: state {_service.State}, players {PlayerRegistry.All.Count}, code '{_service.JoinCode}', error '{_error}'");
+            }
+        }
+
+        private void GiveGun()
+        {
+            foreach (var p in PlayerRegistry.All)
+            {
+                if (p.IsBot || p.Role != PlayerRole.Attacker) continue;
+                var holder = p.gameObject.GetComponent<LastDescent.Player.WeaponHolder>();
+                foreach (var def in Resources.FindObjectsOfTypeAll<LastDescent.Player.WeaponDefinition>())
+                    if (def.name == _autoGun && holder && holder.ServerReceive(def)) { _autoGun = null; return; }
             }
         }
 

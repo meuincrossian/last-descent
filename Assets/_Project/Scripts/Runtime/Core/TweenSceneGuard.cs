@@ -11,7 +11,9 @@ namespace LastDescent.Core
     /// </summary>
     public static class TweenSceneGuard
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        // After the first scene: PrimeTween's manager exists by then (StopAll throws before it is created, e.g. when
+        // Unity unloads its boot scene at startup).
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Register()
         {
             SceneManager.sceneUnloaded -= OnSceneUnloaded;

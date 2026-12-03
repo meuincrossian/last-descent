@@ -40,15 +40,19 @@ namespace LastDescent.Flow
 
     /// <summary>
     /// Local: shows the guide line that matches the current <see cref="GuideStep"/> and the local player's role,
-    /// so during the split each player only sees their own route.
+    /// so during the split each player only sees their own route. The line starts at the local player (follows
+    /// them) and ends at the route's target; it hides once the player is standing at the target.
     /// </summary>
     public class GuideDirector : MonoBehaviour
     {
         [SerializeField] private GuideLine _line;
         [SerializeField] private List<GuideRoute> _routes = new();
 
-        private GuideStep _step;
+        [Tooltip("Hide the line when the local player is this close to the target.")]
+        [SerializeField, Min(0f)] private float _arrivedDistance = 1.5f;
 
+        private GuideStep _step;
+        private GuideRoute _route;
         private void OnEnable()
         {
             GameEvents.RoleAssigned += OnRoleAssigned;
@@ -74,9 +78,19 @@ namespace LastDescent.Flow
         private void Refresh()
         {
             if (!_line) return;
-            var route = Find(_step, LocalRole());
-            if (route == null || !route.From || !route.To) { _line.Hide(); return; }
-            _line.Show(route.From.position, route.To.position);
+            _route = Find(_step, LocalRole());
+            if (_route == null || !_route.To) _line.Hide();
+        }
+
+        private void LateUpdate()
+        {
+            if (!_line || _route == null || !_route.To) return;
+            var player = LocalPlayer();
+            Vector3 from = player != null ? player.gameObject.transform.position : _route.From ? _route.From.position : _route.To.position;
+            Vector3 to = _route.To.position;
+            if (Vector2.Distance(from, to) <= _arrivedDistance) { _line.Hide(); return; }
+            if (_line.IsShown) _line.SetEnds(from, to);
+            else _line.Show(from, to);
         }
 
         private GuideRoute Find(GuideStep step, PlayerRole role)
@@ -92,13 +106,15 @@ namespace LastDescent.Flow
             return any;
         }
 
-        private static PlayerRole LocalRole()
+        private static PlayerRole LocalRole() => LocalPlayer()?.Role ?? PlayerRole.None;
+
+        private static IPlayerAvatar LocalPlayer()
         {
             var nm = NetworkManager.Singleton;
-            if (!nm) return PlayerRole.None;
+            if (!nm) return null;
             foreach (var p in PlayerRegistry.All)
-                if (!p.IsBot && p.OwnerClientId == nm.LocalClientId) return p.Role;
-            return PlayerRole.None;
+                if (!p.IsBot && p.OwnerClientId == nm.LocalClientId) return p;
+            return null;
         }
 
         /// <summary>Builder use.</summary>

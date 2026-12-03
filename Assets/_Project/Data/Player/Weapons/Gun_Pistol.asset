@@ -20,7 +20,7 @@ MonoBehaviour:
   _rarity: 0
   _rollWeight: 1
   _damage: 5
-  _fireRate: 4
+  _fireRate: 2.5
   _energyCost: 1
   _range: 12
   _knockback: 1

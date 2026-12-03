@@ -185,7 +185,8 @@ namespace LastDescent.Enemies
             yield return new WaitForSeconds(_telegraphTime);
             _pending--;
             if (!_running || !def || !def.Prefab) yield break;
-
+            // The session may have ended during the telegraph (leaving the room, test teardown).
+            if (!IsSpawned || !NetworkManager || !NetworkManager.IsListening || !NetworkManager.IsServer) yield break;
             var go = Instantiate(def.Prefab, position, Quaternion.identity);
             var enemy = go.GetComponent<Enemy>();
             if (!enemy) { Debug.LogError($"[LD] {def.name} prefab has no Enemy.", def); Destroy(go); yield break; }

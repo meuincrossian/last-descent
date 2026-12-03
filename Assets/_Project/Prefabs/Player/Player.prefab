@@ -173,6 +173,7 @@ GameObject:
   - component: {fileID: 6251635753956801778}
   - component: {fileID: 6554383701742979681}
   - component: {fileID: 3200725817672844747}
+  - component: {fileID: 2751711433970869744}
   m_Layer: 14
   m_Name: Player
   m_TagString: Player
@@ -388,6 +389,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Core.Health
   ShowTopMostFoldoutHeaderGroup: 1
+  _hazardDamageScale: 8
   _team: 1
   _maxHealth: 100
   _invulnerableAfterHit: 0.5
@@ -677,3 +679,21 @@ MonoBehaviour:
   _cooldown: 6
   _absorbFraction: 0.5
   _tint: {r: 0.45, g: 0.9, b: 1, a: 1}
+--- !u!114 &2751711433970869744
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3279142632014068213}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61e3bf4e13a2d4088b52696d3d5eab19, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Player.PotionDrinkAnimation
+  _bottle: {fileID: 21300000, guid: 757e4929f9f84de3b32de8a0248671d0, type: 3}
+  _unlitMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  _flash: {r: 0.45, g: 1, b: 0.55, a: 1}
+  _seconds: 0.7
+  _bottleOffset: {x: 0.35, y: 1.05}
+  _bottleSize: 0.55

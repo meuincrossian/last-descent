@@ -50,7 +50,7 @@ namespace LastDescent.Flow
         private readonly HashSet<IEnemySpawner> _subscribed = new();
         private IPlayerAvatar _attacker, _defender;
         private bool _busy, _room3Cleared, _corridor3Started, _corridor3Defended, _corridor3Draining, _room4Cleared;
-        private bool _bossGateOpen, _resonating, _vestibuleHintShown, _bossDefeated;
+        private bool _bossGateOpen, _resonating, _vestibuleHintShown, _bossDefeated, _openingSkipped;
         private float _phaseTime, _bossGatherStart = -1f;
 
         /// <summary>The live director, or null.</summary>
@@ -190,6 +190,7 @@ namespace LastDescent.Flow
         private void EnterLobby()
         {
             _roundsCleared.Value = 0;
+            _openingSkipped = false;
             CloseAllDoorsExcept(_map.Door(1, Exit), _map.Door(1, Entrance));
             _guideStep.Value = GuideStep.None;
             _activeCorridor.Value = 0;
@@ -229,8 +230,9 @@ namespace LastDescent.Flow
             int i = 0;
             foreach (var p in PlayerRegistry.All)
                 p.ServerTeleport(_tuning.CorridorStart + new Vector2(0f, (i++ - 0.5f) * 1.2f));
-            _roundsCleared.Value = 1;
-            _shards.ServerReveal(ShardRules.Ember, _tuning.CorridorStart + Vector2.up * 1.5f);
+            // Shard I and "stage 1 cleared" come at the gate (Split), not on spawn: playtest 1 read an instant
+            // shard + PASS 1/4 at spawn as "we already passed stage 1".
+            _openingSkipped = true;
             NotifyRpc("Run through the gate: the first one in becomes the Attacker!", 4f);
             SetPhase(RoundPhase.RoleSplit);
         }
@@ -268,6 +270,11 @@ namespace LastDescent.Flow
                 break;
             }
             SetDoor(gate, true);
+            if (_openingSkipped)
+            {
+                _roundsCleared.Value = 1;
+                _shards.ServerReveal(ShardRules.Ember, Pos(first));
+            }
             ShakeRpc(gate.transform.position, Tune(t => t.GateSlamStrength, 0.5f));
             NotifyRpc("The gate slams shut! The dungeon has split you apart.", 3f);
             SpawnChest(_attackChestPrefab, _map.AttackChestPoint);
