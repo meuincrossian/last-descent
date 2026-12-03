@@ -39,7 +39,7 @@ namespace LastDescent.Flow
         private SpriteRenderer _arrow;
         private readonly List<Vector3> _points = new();
         private readonly List<float> _cumulative = new();
-        private readonly NavMeshPath _path = new();
+        private NavMeshPath _path; // created in Awake: Unity forbids NavMeshPath in field initializers
         private Vector3 _pathGoal;
         private float _nextRepath;
         private float _alpha;
@@ -50,6 +50,7 @@ namespace LastDescent.Flow
 
         private void Awake()
         {
+            _path = new NavMeshPath();
             _line = GetComponent<LineRenderer>();
             _line.enabled = false;
             var shader = _line.sharedMaterial ? _line.sharedMaterial.shader : Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
