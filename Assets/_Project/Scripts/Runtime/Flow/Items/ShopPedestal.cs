@@ -95,15 +95,53 @@ namespace LastDescent.Flow
             if (value && _icon) Tween.Scale(_icon.transform, 0f, 0.25f, Ease.InBack);
         }
 
+        // Playtest 2: icons were not visible on the pedestals. Draw them on the FX layer with an unlit material
+        // (dark rooms can't hide them), at a fixed on-screen size whatever the sprite's pixels-per-unit, and bob.
+        private const float IconWorldSize = 0.9f;
+        private static Material s_unlit;
+        private Vector3 _iconScale = Vector3.one;
+        private Vector3 _iconBase;
+        private bool _iconSetUp;
+        private Tween _bob;
+
+        private void SetUpIcon()
+        {
+            if (_iconSetUp) return;
+            _iconSetUp = true;
+            _iconBase = _icon.transform.localPosition;
+            _icon.sortingLayerName = Layers.SortFX;
+            _icon.sortingOrder = 20;
+            if (!s_unlit)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+                if (shader) s_unlit = new Material(shader);
+            }
+            if (s_unlit) _icon.sharedMaterial = s_unlit;
+        }
+
         private void Refresh()
         {
             if (!_icon) return;
+            SetUpIcon();
             var e = Entry;
-            bool show = e != null && !IsSoldOut;
+            bool show = e != null && !IsSoldOut && e.Item.Icon;
             _icon.enabled = show;
-            if (!show) return;
+            if (!show) { if (_bob.isAlive) _bob.Stop(); return; }
             _icon.sprite = e.Item.Icon;
-            _icon.transform.localScale = Vector3.one;
+            var size = e.Item.Icon.bounds.size;
+            float largest = Mathf.Max(size.x, size.y);
+            _iconScale = Vector3.one * (largest > 0f ? IconWorldSize / largest : 1f);
+            _icon.transform.localScale = _iconScale;
+            _icon.transform.localPosition = _iconBase;
+            if (!_bob.isAlive)
+                _bob = Tween.LocalPositionY(_icon.transform, _iconBase.y + 0.12f, 0.9f, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo);
+        }
+
+        /// <inheritdoc/>
+        public override void OnDestroy()
+        {
+            if (_bob.isAlive) _bob.Stop();
+            base.OnDestroy();
         }
     }
 }

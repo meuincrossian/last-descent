@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.Player;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -38,6 +39,7 @@ namespace LastDescent.Traps
 
         private IPlayerAvatar _avatar;
         private Wallet _wallet;
+        private WeaponHolder _weapons; // its energy pool is the Defender's mana
         private IntentBinding _intent;
         private PlacementGhost _ghost;
         private int _slot = -1; // -1 = weapon in hand, 0..2 = trap slot
@@ -85,6 +87,7 @@ namespace LastDescent.Traps
         {
             _avatar = GetComponent<IPlayerAvatar>();
             _wallet = GetComponent<Wallet>();
+            _weapons = GetComponent<WeaponHolder>();
             _intent = new IntentBinding(gameObject, Subscribe, Unsubscribe);
         }
 
@@ -168,7 +171,7 @@ namespace LastDescent.Traps
             if (!IsDefender || _slot < 0) return;
             var anchor = GridMath.WorldToCell(world);
             var local = Validate(_slot, anchor);
-            if (local == BuildResult.NotEnoughScrap || local == BuildResult.OnCooldown) { RaiseResult(BuildAction.Place, local); return; }
+            if (local == BuildResult.NotEnoughScrap || local == BuildResult.NotEnoughEnergy || local == BuildResult.OnCooldown) { RaiseResult(BuildAction.Place, local); return; }
             PlaceRpc(_slot, anchor.x, anchor.y);
         }
 
@@ -187,6 +190,7 @@ namespace LastDescent.Traps
                 TrapRegistry.IsOccupied,
                 IsBlocked);
             if (result == BuildResult.Ok && CooldownRemaining(index) > 0f) return BuildResult.OnCooldown;
+            if (result == BuildResult.Ok && _weapons && _weapons.Energy < PlaceEnergyCost) return BuildResult.NotEnoughEnergy;
             return result;
         }
 
@@ -200,6 +204,9 @@ namespace LastDescent.Traps
             SetTrap(index, trap);
             return true;
         }
+
+        /// <summary>Mana (energy) a placement costs.</summary>
+        public int PlaceEnergyCost => _loadout && _loadout.Rules ? _loadout.Rules.PlaceEnergyCost : 0;
 
         private bool IsBlocked(Vector2Int cell) =>
             Physics2D.OverlapBox(GridMath.CellCenter(cell), Vector2.one * _blockerProbe, 0f, Layers.MovementBlockers);
@@ -221,6 +228,11 @@ namespace LastDescent.Traps
             var anchor = new Vector2Int(x, y);
             var result = Validate(index, anchor);
             if (result == BuildResult.Ok && (!_wallet || !_wallet.TrySpend(Currency.Gold, def.Price))) result = BuildResult.NotEnoughScrap;
+            else if (result == BuildResult.Ok && _weapons && !_weapons.ServerSpendEnergy(PlaceEnergyCost))
+            {
+                _wallet.Add(Currency.Gold, def.Price); // mana ran out between check and spend: give the gold back
+                result = BuildResult.NotEnoughEnergy;
+            }
             if (result == BuildResult.Ok)
             {
                 var go = Instantiate(def.Prefab, GridMath.CellCenter(anchor), Quaternion.identity);

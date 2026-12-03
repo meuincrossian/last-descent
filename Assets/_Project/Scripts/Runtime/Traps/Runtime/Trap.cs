@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.Player;
 using PrimeTween;
 using Unity.Netcode;
 using UnityEngine;
@@ -13,7 +14,7 @@ namespace LastDescent.Traps
     /// Traps only ever hurt <see cref="Team.Enemy"/>.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
-    public abstract class Trap : NetworkBehaviour
+    public abstract class Trap : NetworkBehaviour, IInteractable
     {
         [SerializeField] private TrapDefinition _definition;
         [Tooltip("Child scaled per level. Tint applies to every SpriteRenderer under the trap.")]
@@ -111,15 +112,67 @@ namespace LastDescent.Traps
         {
             if (!IsServer || !payer) return BuildResult.NoTrapHere;
             int cost = NextUpgradeCost(rules);
+            // The Defender builds with gold (HUD design), so upgrades are paid in gold too.
             var result = PlacementRules.ValidateUpgrade(PlayerRole.Defender, true, Level,
-                _definition ? _definition.MaxLevel : 1, payer.Scrap, cost);
+                _definition ? _definition.MaxLevel : 1, payer.Get(Currency.Gold), cost);
             if (result != BuildResult.Ok) return result;
-            if (!payer.TrySpend(Currency.Scrap, cost)) return BuildResult.NotEnoughScrap;
+            if (!payer.TrySpend(Currency.Gold, cost)) return BuildResult.NotEnoughScrap;
             _invested.Value += cost;
             _level.Value = (byte)(Level + 1);
             OnServerLevelChanged();
             return BuildResult.Ok;
         }
+
+        // ---------- E: upgrade (GDD: "E nâng cấp bẫy đang trỏ") ----------
+
+        // Upgrade rules live on the Defender's TrapPlacer loadout; every machine can reach them through the registry.
+        private static ScrapRules DefenderRules()
+        {
+            var defender = PlayerRegistry.WithRole(PlayerRole.Defender);
+            var placer = defender != null ? defender.gameObject.GetComponent<TrapPlacer>() : null;
+            return placer && placer.Loadout ? placer.Loadout.Rules : null;
+        }
+
+        /// <inheritdoc/>
+        public string Prompt
+        {
+            get
+            {
+                if (!CanUpgrade) return $"{(_definition ? _definition.DisplayName : "Trap")} (max level)";
+                var rules = DefenderRules();
+                return $"Upgrade {_definition.DisplayName} to Lv {Level + 1} ({NextUpgradeCost(rules)} gold, {(rules ? rules.UpgradeEnergyCost : 0)} mana)";
+            }
+        }
+
+        /// <inheritdoc/>
+        public bool CanInteract(GameObject interactor)
+        {
+            var avatar = interactor ? interactor.GetComponentInParent<IPlayerAvatar>() : null;
+            return IsSpawned && CanUpgrade && avatar != null && avatar.Role == PlayerRole.Defender && avatar.Wallet;
+        }
+
+        /// <inheritdoc/>
+        public void Interact(GameObject interactor)
+        {
+            if (!IsServer || !CanInteract(interactor)) return;
+            var avatar = interactor.GetComponentInParent<IPlayerAvatar>();
+            var rules = DefenderRules();
+            int mana = rules ? rules.UpgradeEnergyCost : 0;
+            var weapons = avatar.gameObject.GetComponent<WeaponHolder>();
+            var result = weapons && weapons.Energy < mana ? BuildResult.NotEnoughEnergy : ServerUpgrade(avatar.Wallet, rules);
+            if (result == BuildResult.Ok && weapons) weapons.ServerSpendEnergy(mana);
+            string text = result switch
+            {
+                BuildResult.Ok => $"{_definition.DisplayName} upgraded to Lv {Level}.",
+                BuildResult.NotEnoughScrap => $"Need {NextUpgradeCost(rules)} gold to upgrade.",
+                BuildResult.NotEnoughEnergy => $"Need {mana} mana to upgrade.",
+                _ => "Can't upgrade this trap.",
+            };
+            UpgradeResultRpc(text, RpcTarget.Single(avatar.OwnerClientId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void UpgradeResultRpc(string text, RpcParams rpcParams = default) => GameEvents.RaiseNotify(text, 2f);
 
         /// <summary>Server: refund part of the invested scrap to <paramref name="payee"/> and remove the trap. Returns the refund.</summary>
         public int ServerSell(Wallet payee)

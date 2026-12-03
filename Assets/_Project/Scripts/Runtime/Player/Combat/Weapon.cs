@@ -35,6 +35,8 @@ namespace LastDescent.Player
 
         /// <summary>The data.</summary>
         public WeaponDefinition Definition { get; }
+        /// <summary>Damage multiplier from Trader upgrades (1 = not upgraded). Set by <see cref="WeaponHolder"/>.</summary>
+        public float DamageMultiplier { get; set; } = 1f;
 
         /// <summary>Create the runtime weapon.</summary>
         protected Weapon(WeaponDefinition definition)
@@ -61,7 +63,7 @@ namespace LastDescent.Player
         /// <summary>Roll damage for one hit.</summary>
         protected DamageInfo RollHit(in AttackContext ctx, Vector2 direction)
         {
-            var roll = DamageCalculator.Roll(Definition.Damage, Definition.CritChance, Definition.CritMultiplier, Random.value);
+            var roll = DamageCalculator.Roll(Definition.Damage * DamageMultiplier, Definition.CritChance, Definition.CritMultiplier, Random.value);
             return new DamageInfo(roll.Amount, direction, ctx.Team, Definition.Knockback, ctx.SourceClientId, roll.IsCritical);
         }
 

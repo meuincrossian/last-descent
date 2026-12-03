@@ -18,6 +18,7 @@ namespace LastDescent.Traps
         MaxLevel,
         OnCooldown,
         NoAttacker,
+        NotEnoughEnergy,
     }
 
     /// <summary>

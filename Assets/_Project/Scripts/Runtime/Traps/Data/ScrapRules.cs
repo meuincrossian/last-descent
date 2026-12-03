@@ -15,6 +15,12 @@ namespace LastDescent.Traps
         [SerializeField, Min(0f)] private float _upgradeBaseFactor = 0.75f;
         [SerializeField, Min(0f)] private float _upgradeStepFactor = 0.25f;
 
+        [Header("Mana (energy) cost of traps")]
+        [Tooltip("Energy the Defender spends to place a trap (on top of the gold price).")]
+        [SerializeField, Min(0)] private int _placeEnergyCost = 20;
+        [Tooltip("Energy the Defender spends per trap upgrade (on top of the gold cost).")]
+        [SerializeField, Min(0)] private int _upgradeEnergyCost = 15;
+
         [Header("Supply drop (T)")]
         [SerializeField, Min(0)] private int _supplyScrapCost = 15;
         [SerializeField, Min(0)] private int _supplyGold = 5;
@@ -25,6 +31,10 @@ namespace LastDescent.Traps
         public int StartingScrap => _startingScrap;
         /// <summary>Suggested corridor kill bounty.</summary>
         public int ScrapPerCorridorKill => _scrapPerCorridorKill;
+        /// <summary>Energy spent to place a trap.</summary>
+        public int PlaceEnergyCost => _placeEnergyCost;
+        /// <summary>Energy spent per trap upgrade.</summary>
+        public int UpgradeEnergyCost => _upgradeEnergyCost;
         /// <summary>Scrap cost of a supply drop.</summary>
         public int SupplyScrapCost => _supplyScrapCost;
         /// <summary>Gold the Attacker receives from a supply drop.</summary>
