@@ -35,6 +35,9 @@ namespace LastDescent.DebugTools
 
         private static RoomMenu _instance;
 
+        /// <summary>True while the UI kit main menu (LastDescent.UI.MainMenu) draws the start screen instead.</summary>
+        public static bool StartMenuReplaced { get; set; }
+
         private SessionService _service;
         private string _code = "";
         private string _error = "";
@@ -190,7 +193,7 @@ namespace LastDescent.DebugTools
                 case SessionState.Offline:
                 case SessionState.Initializing:
                 case SessionState.Connecting:
-                    DrawStartMenu(w, h);
+                    if (!StartMenuReplaced) DrawStartMenu(w, h);
                     break;
                 case SessionState.Hosting when PlayerRegistry.All.Count < 2:
                     DrawWaiting(w);
