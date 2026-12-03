@@ -16,7 +16,7 @@ namespace LastDescent.DebugTools
             "WASD  move\nLeft mouse / Space  attack (auto-aim)\nE  take / open / talk\nH  drink potion (+25% HP)\nG  give 20 gold";
         private const string NoRoleKeys = "\nShift  dash\nRun through the gate first to become the Attacker!";
         private const string AttackerKeys = "\nShift  dash (4 s)\n1 2 3  pick weapon, R  next weapon\nF  grenade";
-        private const string DefenderKeys = "\nShift  armor 5 s (6 s)\n1  weapon, 2 3 4  pick trap\nLeft mouse  place trap (gold), Right mouse  cancel\nT  send supply to the Attacker";
+        private const string DefenderKeys = "\nShift  armor 5 s (6 s)\n1  weapon, 2 3 4  pick trap\nLeft mouse  place trap (gold), Right mouse  cancel\nT  send supply to the Attacker\nE (next to a trap)  upgrade it (gold)";
         private const string Footer = "\n\nF1 debug panel   F2 demo autoplay   F3 hide";
 
         private GameObject _player;

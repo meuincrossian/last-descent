@@ -26,7 +26,7 @@ MonoBehaviour:
   _aggroRadius: 9
   _corridorAggroRadius: 5
   _attackType: 1
-  _attackDamage: 12
+  _attackDamage: 7.2
   _attackKnockback: 2.5
   _attackRange: 7
   _meleeHitRadius: 0.7
@@ -44,9 +44,9 @@ MonoBehaviour:
   _contactDamage: 0
   _contactInterval: 0.8
   _deathDuration: 0.8
-  _goldValue: 7
+  _goldValue: 14
   _goldPickup: {fileID: 3999227797261914590, guid: 170712b5a19e44d788c71289c4b1ca6a, type: 3}
-  _scrapValue: 4
+  _scrapValue: 8
   _dropTable:
   - Label: Energy orb (Attacker ammo)
     PickupPrefab: {fileID: 5981856862181406124, guid: 8c3add677b78f459cb25fbf9c39f2d27, type: 3}
