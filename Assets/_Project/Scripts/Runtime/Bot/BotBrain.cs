@@ -212,6 +212,7 @@ namespace LastDescent.Bot
             int slot = slots != null && slots.Length > 0 ? slots[_slotIndex++ % slots.Length] : 1;
             _intent.SelectSlot(slot);
             _intent.PressPrimary();
+            _intent.SelectSlot(1); // back to the weapon at once: placement mode blocks attacks
             // Whether it succeeded or not, don't retry the same cell (Traps decides; the bot just asks).
             _trapCells.Add(TrapCellPicker.CellOf(_trapCell, _settings.CellSize, _settings.GridOrigin));
             _hasTrapCell = false;

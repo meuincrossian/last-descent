@@ -62,6 +62,11 @@ namespace LastDescent.Tests.PlayMode
             var placer = defender.gameObject.GetComponent<LastDescent.Traps.TrapPlacer>();
             for (int i = 0; i < LastDescent.Traps.TrapPlacer.TrapSlotCount; i++)
                 Assert.IsNotNull(placer.GetTrap(i), $"Defender trap slot {i + 1} is empty");
+
+            // The bot Defender builds traps, then must be back on its weapon (placement mode blocks attacks).
+            yield return WaitUntil(() => LastDescent.Traps.TrapRegistry.All.Count > 0, 40f, "Bot Defender built no trap");
+            yield return new WaitForSeconds(1f);
+            Assert.IsFalse(placer.BlocksAttack, "Bot Defender is stuck in trap placement mode and cannot attack");
         }
 
         [UnityTest, Timeout(420000)]

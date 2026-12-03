@@ -236,6 +236,9 @@ namespace LastDescent.Traps
         {
             if (readyAt > 0d && index >= 0 && index < TrapSlotCount) _readyAt[index] = readyAt;
             RaiseResult(action, result, cost);
+            // Trap down: take the weapon back so the Defender can fight what is coming (playtest 1: players stayed
+            // stuck in placement mode, where attacks are blocked, and could not hit enemies rushing them).
+            if (action == BuildAction.Place && result == BuildResult.Ok) SetSelection(-1);
         }
 
         private void RaiseResult(BuildAction action, BuildResult result, int cost = -1)

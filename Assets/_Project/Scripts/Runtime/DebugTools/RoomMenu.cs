@@ -59,7 +59,7 @@ namespace LastDescent.DebugTools
         //   -ld-gun <WeaponDefinition name>      give that gun to the local player once they are the Attacker
         private string _autoJoinFile, _autoCodeFile, _shotPath, _autoGun;
         private bool _autoHost, _autoSolo, _autoDemo, _autoDone, _shotDone, _codeWritten;
-        private float _shotAt = 10f, _shotEvery;
+        private float _shotAt = 10f, _shotEvery, _drinkEvery, _nextDrink;
         private int _shotCount, _shotIndex;
 
         private void Start()
@@ -80,6 +80,7 @@ namespace LastDescent.DebugTools
                     case "-ld-solo": _autoSolo = true; break;
                     case "-ld-demo": _autoDemo = true; break;
                     case "-ld-gun": _autoGun = next; break;
+                    case "-ld-drink": float.TryParse(next, out _drinkEvery); _nextDrink = 15f; break;
                 }
             }
         }
@@ -109,6 +110,7 @@ namespace LastDescent.DebugTools
                 if (demo && !demo.Active) demo.Begin();
             }
             if (!string.IsNullOrEmpty(_autoGun) && _service.State == SessionState.Solo) GiveGun();
+            if (_service.State == SessionState.Solo) PreviewDrink();
             if (_shotDone && _shotIndex < _shotCount && _shotEvery > 0f && Time.realtimeSinceStartup > _shotAt + _shotEvery * (_shotIndex + 1))
             {
                 _shotIndex++;
@@ -128,9 +130,27 @@ namespace LastDescent.DebugTools
             {
                 if (p.IsBot || p.Role != PlayerRole.Attacker) continue;
                 var holder = p.gameObject.GetComponent<LastDescent.Player.WeaponHolder>();
-                foreach (var def in Resources.FindObjectsOfTypeAll<LastDescent.Player.WeaponDefinition>())
-                    if (def.name == _autoGun && holder && holder.ServerReceive(def)) { _autoGun = null; return; }
+                var all = Resources.FindObjectsOfTypeAll<LastDescent.Player.WeaponDefinition>();
+                foreach (var def in all)
+                    if (def.name == _autoGun && holder && holder.ServerReceive(def))
+                    {
+                        Debug.Log($"[LD] RoomMenu: gave {_autoGun}, active slot {holder.ActiveSlot}");
+                        _autoGun = null;
+                        return;
+                    }
+                Debug.Log($"[LD] RoomMenu: {_autoGun} not found among {all.Length} weapon definitions (holder {(bool)holder})");
+                _autoGun = null;
+                return;
             }
+        }
+
+        // -ld-drink <s>: play the potion drink animation on the local player every <s> seconds (visual check only).
+        private void PreviewDrink()
+        {
+            if (_drinkEvery <= 0f || Time.realtimeSinceStartup < _nextDrink) return;
+            _nextDrink = Time.realtimeSinceStartup + _drinkEvery;
+            foreach (var p in PlayerRegistry.All)
+                if (!p.IsBot) p.gameObject.SendMessage("Play", 25f, SendMessageOptions.DontRequireReceiver);
         }
 
         private void Update()
