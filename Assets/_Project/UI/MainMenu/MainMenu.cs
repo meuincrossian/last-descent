@@ -48,7 +48,6 @@ namespace LastDescent.UI
             var go = new GameObject(nameof(MainMenu));
             DontDestroyOnLoad(go);
             _instance = go.AddComponent<MainMenu>();
-            RoomMenu.StartMenuReplaced = true;
         }
 
         private void Awake()
@@ -57,6 +56,8 @@ namespace LastDescent.UI
             if (ttf) _font = TMP_FontAsset.CreateFontAsset(ttf);
             EnsureEventSystem();
             Build();
+            // Only once the menu is built: if Build throws, RoomMenu's IMGUI start screen stays as a fallback.
+            RoomMenu.StartMenuReplaced = true;
         }
 
         private void OnDestroy()

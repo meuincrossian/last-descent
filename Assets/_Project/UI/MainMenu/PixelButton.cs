@@ -119,7 +119,8 @@ namespace LastDescent.UI
 
         private void Apply(bool instant)
         {
-            if (!_edge) return;
+            // Setting transition in Create() calls DoStateTransition before the parts exist.
+            if (!_edge || !_bevel || !_face || !_highlight || !_label) return;
             int index = _busy ? 5 : _state switch
             {
                 SelectionState.Highlighted => 1,
