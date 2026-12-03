@@ -1,0 +1,7 @@
+// Cloudflare Workers static assets: hosts the WebGL build (Builds/Web) at a fixed URL.
+// Deploy: tools/deploy-web.sh   (build first with RemoteRunner.BuildWebGL)
+{
+  "name": "last-descent",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./Builds/Web" }
+}
