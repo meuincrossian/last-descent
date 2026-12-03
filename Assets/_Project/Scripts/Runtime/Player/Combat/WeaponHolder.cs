@@ -26,12 +26,17 @@ namespace LastDescent.Player
         [Tooltip("Networked prefab with a WeaponPickup, spawned when a weapon is replaced.")]
         [SerializeField] private WeaponPickup _weaponPickupPrefab;
         [SerializeField, Min(0)] private int _maxEnergy = 180;
+        [Tooltip("Damage bonus per Trader upgrade level (0.2 = +20% per level).")]
+        [SerializeField, Min(0f)] private float _upgradeDamagePerLevel = 0.2f;
         [SerializeField, Min(0)] private int _startEnergy = 180;
 
         private readonly NetworkVariable<FixedString64Bytes> _slot0 = new();
         private readonly NetworkVariable<FixedString64Bytes> _slot1 = new();
         private readonly NetworkVariable<FixedString64Bytes> _slot2 = new();
         private readonly NetworkVariable<byte> _active = new();
+        private readonly NetworkVariable<byte> _level0 = new();
+        private readonly NetworkVariable<byte> _level1 = new();
+        private readonly NetworkVariable<byte> _level2 = new();
         private readonly NetworkVariable<int> _energy = new();
         private readonly NetworkVariable<int> _maxEnergyVar = new();
 
@@ -168,6 +173,21 @@ namespace LastDescent.Player
             return true;
         }
 
+        /// <summary>Trader upgrades on slot <paramref name="slot"/> (0 = none). Synced.</summary>
+        public int UpgradeLevel(int slot) => slot >= 0 && slot < SlotCount ? Level(slot).Value : 0;
+
+        /// <summary>Damage bonus fraction per upgrade level.</summary>
+        public float UpgradeDamagePerLevel => _upgradeDamagePerLevel;
+
+        /// <summary>Server: one more upgrade on the active weapon. The level resets when the slot gets another weapon.</summary>
+        public void ServerUpgradeActive()
+        {
+            if (!IsServer || ActiveWeapon == null) return;
+            var level = Level(Mathf.Clamp(_active.Value, 0, SlotCount - 1));
+            level.Value = (byte)(level.Value + 1);
+            ApplyLevel(_active.Value);
+        }
+
         /// <summary>Server: add (or remove) energy, clamped to the cap.</summary>
         public void ServerAddEnergy(int amount)
         {
@@ -215,11 +235,20 @@ namespace LastDescent.Player
         }
 
         private NetworkVariable<FixedString64Bytes> Slot(int i) => i switch { 0 => _slot0, 1 => _slot1, _ => _slot2 };
+        private NetworkVariable<byte> Level(int i) => i switch { 0 => _level0, 1 => _level1, _ => _level2 };
+
+        private void ApplyLevel(int i)
+        {
+            if (_weapons[i] != null) _weapons[i].DamageMultiplier = 1f + _upgradeDamagePerLevel * Level(i).Value;
+            WeaponsChanged?.Invoke();
+        }
 
         private void SetSlot(int i, WeaponDefinition weapon)
         {
             Slot(i).Value = weapon ? new FixedString64Bytes(weapon.Id) : default;
+            Level(i).Value = 0; // a new weapon starts un-upgraded
             Rebuild(i, weapon);
+            ApplyLevel(i);
             WeaponsChanged?.Invoke();
         }
 

@@ -14,7 +14,7 @@ namespace LastDescent.Boss
     {
         [SerializeField] private SpriteRenderer _sprite;
         [SerializeField] private Animator _animator;
-        [SerializeField] private Color _tint = new(0.55f, 0.32f, 0.78f, 1f);
+        [SerializeField] private Color _tint = new(0.85f, 0.7f, 1f, 1f);
         [SerializeField] private Color _flashColor = Color.white;
         [SerializeField, Min(0f)] private float _flashTime = 0.08f;
         [SerializeField, Min(0f)] private float _moveThreshold = 0.25f;
@@ -34,6 +34,21 @@ namespace LastDescent.Boss
         private string _current;
         private float _lockedUntil;
         private bool _dead;
+
+        private static Material s_unlit;
+
+        // Playtest 2: the dark-purple Guardian on the lit sprite material vanished in the dark boss room while its
+        // (unlit) attacks stayed visible. Draw it unlit so it always reads.
+        private void Awake()
+        {
+            if (!_sprite) return;
+            if (!s_unlit)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+                if (shader) s_unlit = new Material(shader);
+            }
+            if (s_unlit) _sprite.sharedMaterial = s_unlit;
+        }
 
         private void OnEnable()
         {

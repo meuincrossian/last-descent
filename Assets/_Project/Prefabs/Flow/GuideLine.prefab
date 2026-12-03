@@ -2457,6 +2457,6 @@ MonoBehaviour:
   _motes: {fileID: 2336605074954230251}
   _width: 0.35
   _color: {r: 0.55, g: 0.9, b: 1, a: 0.9}
-  _tileLength: 1
-  _scrollSpeed: 0.35
+  _tileLength: 0.7
+  _scrollSpeed: 2.2
   _fadeSeconds: 0.6

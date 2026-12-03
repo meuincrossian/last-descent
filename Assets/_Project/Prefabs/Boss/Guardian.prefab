@@ -567,7 +567,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: -601578331, guid: 3977e551b7db5bb4b7c99394359d8dcf, type: 3}
-  m_Color: {r: 0.55, g: 0.32, b: 0.78, a: 1}
+  m_Color: {r: 0.85, g: 0.7, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -613,7 +613,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Boss.GuardianVisual
   _sprite: {fileID: 8364434730396163334}
   _animator: {fileID: 3980458476104569987}
-  _tint: {r: 0.55, g: 0.32, b: 0.78, a: 1}
+  _tint: {r: 0.85, g: 0.7, b: 1, a: 1}
   _flashColor: {r: 1, g: 1, b: 1, a: 1}
   _flashTime: 0.08
   _moveThreshold: 0.25

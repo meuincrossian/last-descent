@@ -593,6 +593,7 @@ namespace LastDescent.UI
 
             int trap = _traps.SelectedSlot - 2;
             bool blocked = !valid || (_wallet && _wallet.Get(Currency.Gold) < _traps.Selected.Price)
+                           || (_weapons && _weapons.Energy < _traps.PlaceEnergyCost)
                            || _traps.CooldownRemaining(trap) > 0f;
             SetSlotFrame(_slots[index], true, blocked);
         }
@@ -600,6 +601,7 @@ namespace LastDescent.UI
         private void TrapResult(TrapPlacer.BuildAction action, BuildResult result)
         {
             if (result == BuildResult.NotEnoughScrap) Notify("NOT ENOUGH GOLD", 1.5f);
+            else if (result == BuildResult.NotEnoughEnergy) Notify("NOT ENOUGH MANA", 1.5f);
         }
 
         private void TrapsChanged()

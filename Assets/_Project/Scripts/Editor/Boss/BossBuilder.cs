@@ -268,7 +268,7 @@ namespace LastDescent.EditorTools
             sr.sprite = packRenderer ? packRenderer.sprite : null;
             sr.sharedMaterial = _lit;
             sr.sortingLayerName = Layers.SortObjects;
-            sr.color = new Color(0.55f, 0.32f, 0.78f, 1f);
+            sr.color = new Color(0.85f, 0.7f, 1f, 1f);
             var animator = visual.AddComponent<Animator>();
             animator.runtimeAnimatorController = packAnimator ? packAnimator.runtimeAnimatorController : null;
             var gv = visual.AddComponent<GuardianVisual>();
