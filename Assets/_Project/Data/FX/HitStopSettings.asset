@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.FX.HitStopSettings
   _thresholds:
     BigHitFraction: 0.25
-    BigHitSeconds: 0.05
-    KillSeconds: 0.08
+    SmallHitSeconds: 0.025
+    BigHitSeconds: 0.09
+    KillSeconds: 0.12
     CritIsBig: 1
     OnlyLocalPlayer: 1

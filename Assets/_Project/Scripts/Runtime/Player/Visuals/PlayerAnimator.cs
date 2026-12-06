@@ -1,4 +1,5 @@
 using LastDescent.Core;
+using LastDescent.FX;
 using UnityEngine;
 
 namespace LastDescent.Player
@@ -18,9 +19,15 @@ namespace LastDescent.Player
         [Tooltip("Speed (units/s) above which the character counts as moving.")]
         [SerializeField, Min(0.01f)] private float _moveThreshold = 0.4f;
         [SerializeField] private Color _hitFlash = new(1f, 0.35f, 0.35f, 1f);
+        [Tooltip("Scale of the pixelfx dash streak (its strike lands about one dash length ahead at 0.55).")]
+        [SerializeField, Min(0f)] private float _dashFxScale = 0.55f;
+        [Tooltip("Scale of the pixelfx shield bubble shown when the Defender's armor comes up.")]
+        [SerializeField, Min(0f)] private float _armorFxScale = 1.25f;
 
         private AttackController _attack;
         private PlayerMotor _motor;
+        private ArmorSkill _armor;
+        private bool _armored;
         private Health _health;
         private Vector2 _lastPos;
         private Vector2 _velocity;
@@ -33,6 +40,7 @@ namespace LastDescent.Player
         {
             _attack = GetComponent<AttackController>();
             _motor = GetComponent<PlayerMotor>();
+            _armor = GetComponent<ArmorSkill>();
             _health = GetComponent<Health>();
             if (!_visuals) _visuals = GetComponentInChildren<PlayerVisuals>();
             _lastPos = transform.position;
@@ -70,10 +78,20 @@ namespace LastDescent.Player
         private void OnDodgeStarted()
         {
             if (_visuals) _visuals.SetGhost(true);
+            Vector2 dir = _velocity.sqrMagnitude > 0.01f ? _velocity : _facing switch
+            {
+                Facing.Left => Vector2.left, Facing.Back => Vector2.up, Facing.Front => Vector2.down, _ => Vector2.right,
+            };
+            FXEvents.PixelFx(PixelFxId.DashStrike, transform.position, dir, _dashFxScale);
         }
 
         private void LateUpdate()
         {
+            // Defender's Shift: armor state is a synced NetworkVariable, so every machine sees the rising edge.
+            bool armored = _armor && _armor.IsActive;
+            if (armored && !_armored) FXEvents.PixelFx(PixelFxId.DivineShield, transform.position, default, _armorFxScale, transform);
+            _armored = armored;
+
             if (!_visuals) return;
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             Vector2 pos = transform.position;

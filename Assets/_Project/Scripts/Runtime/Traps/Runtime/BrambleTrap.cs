@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.FX;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -75,7 +76,9 @@ namespace LastDescent.Traps
         [Rpc(SendTo.ClientsAndHost)]
         private void GrabRpc(NetworkObjectReference victim)
         {
-            if (!victim.TryGet(out var no) || _wrapFrames == null || _wrapFrames.Length == 0) return;
+            if (!victim.TryGet(out var no)) return;
+            FXEvents.PixelFx(PixelFxId.Thorns, transform.position, no.transform.position - transform.position, 0.6f);
+            if (_wrapFrames == null || _wrapFrames.Length == 0) return;
             if (_wraps.TryGetValue(no.NetworkObjectId, out var existing) && existing.Renderer)
             {
                 existing.ReleasedAt = -1f;

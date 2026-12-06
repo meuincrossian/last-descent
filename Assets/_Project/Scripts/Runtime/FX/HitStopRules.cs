@@ -9,6 +9,8 @@ namespace LastDescent.FX
     {
         /// <summary>A hit removing at least this fraction of max HP counts as "big".</summary>
         [Range(0f, 1f)] public float BigHitFraction;
+        /// <summary>Freeze length for any other landed hit (real seconds; keep tiny so rapid fire doesn't stutter).</summary>
+        [Min(0f)] public float SmallHitSeconds;
         /// <summary>Freeze length for a big hit (real seconds).</summary>
         [Min(0f)] public float BigHitSeconds;
         /// <summary>Freeze length for a kill.</summary>
@@ -21,7 +23,7 @@ namespace LastDescent.FX
         /// <summary>Sensible defaults.</summary>
         public static HitStopThresholds Default => new()
         {
-            BigHitFraction = 0.25f, BigHitSeconds = 0.05f, KillSeconds = 0.08f, CritIsBig = true, OnlyLocalPlayer = true,
+            BigHitFraction = 0.25f, SmallHitSeconds = 0.025f, BigHitSeconds = 0.09f, KillSeconds = 0.12f, CritIsBig = true, OnlyLocalPlayer = true,
         };
     }
 
@@ -36,7 +38,7 @@ namespace LastDescent.FX
             if (damage <= 0f) return 0f;
             float fraction = maxHealth > 0f ? damage / maxHealth : 1f;
             bool big = fraction >= t.BigHitFraction || (critical && t.CritIsBig);
-            return big ? t.BigHitSeconds : 0f;
+            return big ? t.BigHitSeconds : t.SmallHitSeconds;
         }
     }
 }

@@ -23,11 +23,11 @@ namespace LastDescent.UI
     {
         [SerializeField] private TMP_FontAsset font;
         [SerializeField] private Shader bitmapShader;
-        [SerializeField] private Sprite shardBag, reviveRing, warningVignette;
+        [SerializeField] private Sprite reviveRing, warningVignette;
         private TMP_FontAsset _bitmapFont;
         [SerializeField] private InputActionAsset inputActions;
         [SerializeField] private Sprite healthFrame, mapFrame, emptyPotion, goldIcon;
-        [SerializeField] private Sprite idleSlot, activeSlot, skillSlot, unavailableSlot;
+        [SerializeField] private Sprite idleSlot, activeSlot, skillSlot;
         [SerializeField] private Sprite[] portraits, shards, emptyShards, shardEffects;
 
         private Canvas _canvas;
@@ -44,15 +44,14 @@ namespace LastDescent.UI
         private int _visibleWeaponCount;
         private RunDirector _run;
         private RoundPhase _phase;
-        private string _potionBinding, _swapBinding;
-        private TextMeshProUGUI _gold, _prompt, _resourceText, _objective, _warning, _notice;
+        private string _potionBinding;
+        private TextMeshProUGUI _gold, _prompt, _resourceText, _resourceValue, _objective, _warning, _notice;
         private Meter _energyMeter, _coreMeter;
         private string _resourceTitle;
         private float _resourceAmount, _resourceMax;
         private RectTransform _equipment;
         private readonly List<EquipmentSlot> _slots = new();
         private Image[] _shardImages;
-        private Image _bagImage;
         private Guardian _guardian;
         private SealCore _sealCore;
         private float _nextScan;
@@ -195,31 +194,36 @@ namespace LastDescent.UI
             _partnerRow = new HudPlayerRow(health, font, portraits, emptyPotion, reviveRing, false);
 
             Picture(_static, "Map Backdrop", TopRight, -219, -94, 372, 124, Ink);
-            Picture(_static, "Inventory Backdrop", TopRight, -219, -194, 372, 40, Ink);
+            Picture(_static, "Inventory Backdrop", TopRight, -219, -199, 372, 50, Ink);
             Panel(_static, "Map Frame", TopRight, -219, -94, 390, 140, mapFrame);
-            Panel(_static, "Inventory Frame", TopRight, -219, -194, 390, 48, mapFrame);
-            var coin = Picture(_dynamic, "Gold Icon", TopRight, -390, -194, 20, 20, Color.white, goldIcon);
+            Panel(_static, "Inventory Frame", TopRight, -219, -199, 390, 58, mapFrame);
+            // UI kit "LD/HUD/Resources and Fragments": coin + "024", then four shard outlines that fill in
+            // when collected. Shards are 40 px tall inside the 58 px frame so they never touch the border.
+            var coin = Picture(_dynamic, "Gold Icon", TopRight, -370, -199, 34, 26, Color.white, goldIcon);
             coin.enabled = goldIcon;
             coin.preserveAspect = true;
-            _gold = Text(_dynamic, "Wallet", TopRight, -335, -194, 82, 44, 11);
-            _bagImage = Picture(_dynamic, "Shard Bag", TopRight, -274, -194, 26, 28, Color.white, shardBag);
-            _bagImage.preserveAspect = true;
+            _gold = Label(_dynamic, font, "Wallet", TopRight, -326, -199, 40, 14, 11, TextAlignmentOptions.Left);
+            _gold.color = Gold;
             _shardImages = new Image[4];
+            float[] shardX = { -192, -154, -113.5f, -75.5f };
             for (int i = 0; i < _shardImages.Length; i++)
             {
-                _shardImages[i] = Picture(_dynamic, $"Shard {i + 1}", TopRight, -231 + i * 52, -194, 40, 40,
+                _shardImages[i] = Picture(_dynamic, $"Shard {i + 1}", TopRight, shardX[i], -199, 32, 40,
                     Color.white);
                 _shardImages[i].preserveAspect = true;
             }
 
-            _equipment = Box(_dynamic, "Equipment", Bottom, 0, 82, 0, 0);
-            _energyMeter = new Meter(_dynamic, "Energy", Bottom, 0, 30, 350, 12, new Color32(148,64,221,255));
-            _coreMeter = new Meter(_dynamic, "Seal Core", Bottom, 0, 30, 380, 12, new Color32(230,164,91,255));
-            _resourceText = Text(_dynamic, "Resource Value", Bottom, 0, 51, 380, 18, 10);
-            _prompt = Text(_dynamic, "Interact", Bottom, 0, 141, 840, 32, 13);
+            _equipment = Box(_dynamic, "Equipment", Bottom, 0, SlotCenterY, 0, 0);
+            // UI kit: ENERGY sits over the Attacker's weapon group, REMAINING over the Defender's traps.
+            _energyMeter = new Meter(_dynamic, "Energy", Bottom, 42, 122, 350, 12, new Color32(148,64,221,255), true);
+            _coreMeter = new Meter(_dynamic, "Seal Core", Bottom, 132, 122, 380, 12, new Color32(230,164,91,255), true);
+            _resourceText = Label(_dynamic, font, "Resource Title", Bottom, 0, 142, 200, 14, 12,
+                TextAlignmentOptions.Left);
+            _resourceValue = Label(_dynamic, font, "Resource Value", Bottom, 0, 142, 120, 14, 12,
+                TextAlignmentOptions.Right);
+            _prompt = Text(_dynamic, "Interact", Bottom, 0, 190, 840, 32, 13);
             _objective = Text(_dynamic, "Objective", Top, 0, -27, 880, 24, 9);
             _potionBinding = Binding("UsePotion");
-            _swapBinding = Binding("SwapWeapon");
             BuildMap();
             BuildPopups();
             SetVisible(false);
@@ -234,11 +238,9 @@ namespace LastDescent.UI
             GameEvents.RoleAssigned += RoleAssigned;
             GameEvents.SealCoreChanged += SealCoreChanged;
             ListenForBoss(true);
-            GameEvents.ShardCollected += ShardCollected;
             GameEvents.Notify += Notify;
             GameEvents.PlayerDowned += PlayerDowned;
             GameEvents.ReviveProgress += ReviveProgress;
-            GameEvents.RunEnded += RunEnded;
             FindPlayers();
         }
 
@@ -251,11 +253,9 @@ namespace LastDescent.UI
             GameEvents.RoleAssigned -= RoleAssigned;
             GameEvents.SealCoreChanged -= SealCoreChanged;
             ListenForBoss(false);
-            GameEvents.ShardCollected -= ShardCollected;
             GameEvents.Notify -= Notify;
             GameEvents.PlayerDowned -= PlayerDowned;
             GameEvents.ReviveProgress -= ReviveProgress;
-            GameEvents.RunEnded -= RunEnded;
             BindLocal(null);
             BindPartner(null);
             BindRun(null);
@@ -301,7 +301,6 @@ namespace LastDescent.UI
                 if (_local.Health) _local.Health.Changed -= LocalHealthChanged;
             }
             _lowHealth = false;
-            if (_input) _input.PausePressed -= ToggleMenu;
             if (_weapons)
             {
                 _weapons.WeaponsChanged -= WeaponsChanged;
@@ -345,7 +344,6 @@ namespace LastDescent.UI
                 avatar.Health.Changed += LocalHealthChanged;
                 LocalHealthChanged(avatar.Health.Current, avatar.Health.Max);
             }
-            if (_input) _input.PausePressed += ToggleMenu;
             if (_weapons)
             {
                 _weapons.WeaponsChanged += WeaponsChanged;
@@ -415,8 +413,6 @@ namespace LastDescent.UI
                 BindGuardian(FindAnyObjectByType<Guardian>());
                 _bossStarted = _guardian && _guardian.IsEngaged;
             }
-            if (_local && _phase is RoundPhase.Victory or RoundPhase.Defeat)
-                RunEnded(_phase == RoundPhase.Victory);
         }
 
         private void PhaseChanged(RoundPhase previous, RoundPhase current)
@@ -521,7 +517,7 @@ namespace LastDescent.UI
         {
             _shownGold = gold;
             int displayed = Mathf.RoundToInt(gold);
-            _gold.text = $"GOLD {displayed}"; // Scrap is retired: traps are paid with gold.
+            _gold.text = displayed.ToString("000"); // UI kit "024". Scrap is retired: traps are paid with gold.
         }
 
         private void WeaponsChanged()
@@ -575,8 +571,6 @@ namespace LastDescent.UI
             float remaining = skill != null ? skill.CooldownRemaining : Mathf.Max(0, _dodgeReadyAt - Time.time);
             float duration = skill != null ? skill.CooldownDuration : _dodgeDuration;
             bool cooling = duration > 0 && remaining > 0;
-            string label = skill != null ? skill.SkillName.ToUpperInvariant() : "DODGE";
-            if (slot.Detail.text != label) slot.Detail.text = label;
             slot.Cooldown.enabled = cooling && reviveRing;
             if (cooling)
                 slot.Cooldown.fillAmount = Mathf.Ceil(remaining / duration * 48) / 48;
@@ -585,18 +579,7 @@ namespace LastDescent.UI
         }
         private void TrapSelected(int slot, TrapDefinition definition) => RefreshEquipment();
 
-        private void PlacementChanged(bool valid, BuildResult result)
-        {
-            if (!_local || _local.Role != PlayerRole.Defender || !_traps || !_traps.Selected) return;
-            int index = _visibleWeaponCount + _traps.SelectedSlot;
-            if (index <= _visibleWeaponCount || index >= _slots.Count) return;
-
-            int trap = _traps.SelectedSlot - 2;
-            bool blocked = !valid || (_wallet && _wallet.Get(Currency.Gold) < _traps.Selected.Price)
-                           || (_weapons && _weapons.Energy < _traps.PlaceEnergyCost)
-                           || _traps.CooldownRemaining(trap) > 0f;
-            SetSlotFrame(_slots[index], true, blocked);
-        }
+        private void PlacementChanged(bool valid, BuildResult result) => RefreshEquipment();
 
         private void TrapResult(TrapPlacer.BuildAction action, BuildResult result)
         {
@@ -641,37 +624,70 @@ namespace LastDescent.UI
             int trapCount = role == PlayerRole.Defender && _traps ? TrapPlacer.TrapSlotCount : 0;
             int weaponCount = _visibleWeaponCount = WeaponCount();
             int count = 1 + weaponCount + trapCount;
+            float[] left = SlotLefts(role, weaponCount, trapCount);
             for (int i = 0; i < count; i++)
             {
-                var frame = Picture(_equipment, $"Equipment {i}", Center, (i - (count - 1) * .5f) * 64, 0,
-                    56, 56, Ink);
-                var icon = Picture(frame.transform, "Icon", Center, 0, 0, 32, 32, Color.white);
+                var frame = Picture(_equipment, $"Equipment {i}", Center, left[i] + SlotWidth * .5f - 960, 0,
+                    SlotWidth, SlotHeight, Ink);
+                var icon = Picture(frame.transform, "Icon", Center, 0, -2, 40, 40, Color.white);
                 icon.preserveAspect = true;
-                var key = Label(frame.transform, font, "Key", Center, 0, 19, 50, 13, 9, TextAlignmentOptions.Left);
+                // Kit: the slot number sits in the top-left corner; the Shift label is centred.
+                var key = i == 0
+                    ? Label(frame.transform, font, "Key", Center, 0, 2, 70, 14, 14, TextAlignmentOptions.Center)
+                    : Label(frame.transform, font, "Key", Center, -17, 16, 40, 14, 14, TextAlignmentOptions.Left);
                 key.textWrappingMode = TextWrappingModes.NoWrap;
-                var detail = Text(frame.transform, "Detail", Center, 0, -19, 53, 13, 8);
-                var cooldown = Radial(frame.transform, "Cooldown", Center, 0, 0, 30, reviveRing, Cyan);
-                var timer = Text(frame.transform, "Cooldown Seconds", Center, 0, 0, 38, 14, 10);
+                var detail = Text(frame.transform, "Detail", Center, 0, -23, 90, 12, 9);
+                var cooldown = Radial(frame.transform, "Cooldown", Center, 0, -2, 40, reviveRing, Cyan);
+                var timer = Text(frame.transform, "Cooldown Seconds", Center, 0, -2, 38, 14, 10);
                 _slots.Add(new EquipmentSlot(frame, icon, key, detail, cooldown, timer));
             }
             RefreshEquipment();
+        }
+
+        private const float SlotWidth = 102, SlotHeight = 70, SlotCenterY = 54;
+
+        // Left edges (1920 px reference) from the UI kit, Phase 04:
+        //   pre-role  [Shift]819  [1]999
+        //   Attacker  [Shift]617      [1]825 [2]952 [3]1079
+        //   Defender  [Shift]599 [1]744      [2]943 [3]1081 [4]1220
+        // Weapons step 127 px; traps step 138.5 px and start 97 px after the last weapon.
+        private static float[] SlotLefts(PlayerRole role, int weaponCount, int trapCount)
+        {
+            const float weaponStep = 127, trapStep = 138.5f, trapGap = 97;
+            var left = new float[1 + weaponCount + trapCount];
+            float firstWeapon;
+            switch (role)
+            {
+                case PlayerRole.Attacker: left[0] = 617; firstWeapon = 825; break;
+                case PlayerRole.Defender: left[0] = 599; firstWeapon = 744; break;
+                default:
+                    left[0] = 960 - (SlotWidth * 2 + 78 + (weaponCount - 1) * weaponStep) * .5f;
+                    firstWeapon = left[0] + SlotWidth + 78;
+                    break;
+            }
+            for (int w = 0; w < weaponCount; w++) left[1 + w] = firstWeapon + w * weaponStep;
+            float firstTrap = firstWeapon + (weaponCount - 1) * weaponStep + SlotWidth + trapGap;
+            for (int t = 0; t < trapCount; t++) left[1 + weaponCount + t] = firstTrap + t * trapStep;
+            return left;
         }
 
         private void RefreshEquipment()
         {
             if (!_local || _slots.Count == 0) return;
             Frame(_slots[0].Frame, skillSlot, new Color32(0,87,173,255));
-            _slots[0].Key.text = Binding("Dodge");
+            // The skill is Shift alone. "LEFT SHIFT" read as "Shift + left click", so show the kit's "Shift".
+            string dodge = Binding("Dodge");
+            _slots[0].Key.text = dodge.EndsWith("SHIFT") ? "Shift" : dodge;
             _slots[0].Icon.enabled = false;
-            _slots[0].Detail.text = CurrentSkill()?.SkillName.ToUpperInvariant() ?? "DODGE";
+            _slots[0].Detail.text = "";
 
             int weaponCount = _visibleWeaponCount;
+            bool trapInHand = _traps && _traps.Selected;
             for (int i = 0; i < weaponCount; i++)
             {
                 var definition = _weapons.GetWeapon(i)?.Definition;
-                string key = i == 1 ? _swapBinding : "";
-                SetSlot(_slots[i + 1], key, definition ? definition.Icon : null, "",
-                    _weapons.ActiveSlot == i, definition && definition.EnergyCost > _weapons.Energy);
+                SetSlot(_slots[i + 1], Binding("SelectSlot", i), definition ? definition.Icon : null, "",
+                    _weapons.ActiveSlot == i && !trapInHand, definition && definition.EnergyCost > _weapons.Energy);
             }
 
 
@@ -687,21 +703,19 @@ namespace LastDescent.UI
             }
         }
 
+        // Kit: the slot in hand has the gold frame (Frame/Selected), every other slot the grey one (Frame/Idle).
+        // A slot that cannot be used right now (no energy, gold or cooldown) only dims its icon.
         private void SetSlot(EquipmentSlot slot, string key, Sprite icon, string detail, bool selected, bool blocked)
         {
-            SetSlotFrame(slot, selected, blocked);
+            var sprite = selected ? activeSlot : idleSlot;
+            Color fallback = selected ? new Color32(230,161,0,255) : new Color32(84,84,84,255);
+            if (slot.Frame.sprite != sprite || slot.Frame.color != (sprite ? Color.white : fallback))
+                Frame(slot.Frame, sprite, fallback);
             slot.Key.text = key;
             slot.Detail.text = detail;
             slot.Icon.sprite = icon;
             slot.Icon.enabled = icon;
-        }
-
-        private void SetSlotFrame(EquipmentSlot slot, bool selected, bool blocked)
-        {
-            var sprite = blocked ? unavailableSlot : selected ? activeSlot : idleSlot;
-            Color fallback = blocked ? Red : selected ? new Color32(230,161,0,255) : new Color32(84,84,84,255);
-            if (slot.Frame.sprite != sprite || slot.Frame.color != (sprite ? Color.white : fallback))
-                Frame(slot.Frame, sprite, fallback);
+            slot.Icon.color = new Color(1, 1, 1, blocked ? .35f : 1);
         }
 
         private void RefreshResource()
@@ -711,13 +725,14 @@ namespace LastDescent.UI
                 && _phase is RoundPhase.Round2Medium or RoundPhase.Round3Hard;
             _energyMeter.Rect.gameObject.SetActive(energy);
             _coreMeter.Rect.gameObject.SetActive(core);
-            _resourceText.enabled = energy || core;
+            _resourceText.enabled = _resourceValue.enabled = energy || core;
             if (energy)
                 SetResource(_energyMeter, "ENERGY", _weapons.Energy, _weapons.MaxEnergy);
             if (core)
                 SetResource(_coreMeter, "REMAINING", _sealCore.Health.Current, _sealCore.Health.Max);
         }
 
+        // Kit: title on the left and value on the right of the row 20 px above the meter.
         private void SetResource(Meter meter, string title, float amount, float max)
         {
             if (_resourceTitle == title && _resourceAmount == amount && _resourceMax == max) return;
@@ -725,7 +740,14 @@ namespace LastDescent.UI
             _resourceTitle = title;
             _resourceAmount = amount;
             _resourceMax = max;
-            _resourceText.text = $"{title}  {amount:0}/{max:0}";
+            var position = meter.Rect.anchoredPosition;
+            float half = meter.Rect.sizeDelta.x * .5f;
+            _resourceText.rectTransform.anchoredPosition =
+                new Vector2(position.x - half + _resourceText.rectTransform.sizeDelta.x * .5f, position.y + 20);
+            _resourceValue.rectTransform.anchoredPosition =
+                new Vector2(position.x + half - _resourceValue.rectTransform.sizeDelta.x * .5f, position.y + 20);
+            _resourceText.text = title;
+            _resourceValue.text = $"{amount:0}/{max:0}";
         }
 
         private void SetupFont()
@@ -864,28 +886,78 @@ namespace LastDescent.UI
 
         internal sealed class Meter
         {
+            // UI kit meter: dark track (#141723) with a 2 px grey rim (#8790a8) and rounded ends.
+            private const int RimWidth = 2;
+            private static readonly Color32 Track = new(20,23,35,255), Rim = new(135,144,168,255);
+
             private readonly Image _fill;
             private readonly float _width;
+            private readonly bool _rounded;
             internal readonly RectTransform Rect;
 
+            /// <param name="rounded">Kit style: rounded ends and a 2 px rim; the fill stays inside the rim.</param>
             internal Meter(Transform parent, string name, Vector2 anchor, float x, float y, float width,
-                float height, Color color)
+                float height, Color color, bool rounded = false)
             {
                 _width = width;
-                Rect = Picture(parent, name, anchor, x, y, width, height, Ink).rectTransform;
-                _fill = Picture(Rect, "Fill", new Vector2(0, .5f), 0, 0, 0, height, color);
-                _fill.rectTransform.pivot = new Vector2(0, .5f);
+                _rounded = rounded;
+                if (!rounded)
+                {
+                    Rect = Picture(parent, name, anchor, x, y, width, height, Ink).rectTransform;
+                    _fill = Picture(Rect, "Fill", new Vector2(0, .5f), 0, 0, 0, height, color);
+                    _fill.rectTransform.pivot = new Vector2(0, .5f);
+                    return;
+                }
+
+                int w = Mathf.RoundToInt(width), h = Mathf.RoundToInt(height);
+                Rect = Picture(parent, name, anchor, x, y, width, height, Color.white,
+                    Pill(w, h, Track, Rim, RimWidth)).rectTransform;
+                _fill = Picture(Rect, "Fill", Center, 0, 0, width - RimWidth * 2, height - RimWidth * 2, color,
+                    Pill(w - RimWidth * 2, h - RimWidth * 2, Color.white, Color.white, 0));
+                _fill.type = Image.Type.Filled;
+                _fill.fillMethod = Image.FillMethod.Horizontal;
+                _fill.fillOrigin = (int)Image.OriginHorizontal.Left;
             }
 
             internal Color Color { set => _fill.color = value; }
-            internal void Set(float fraction) => _fill.rectTransform.SetSizeWithCurrentAnchors(
-                RectTransform.Axis.Horizontal, _width * Mathf.Clamp01(fraction));
+
+            internal void Set(float fraction)
+            {
+                if (_rounded) _fill.fillAmount = Mathf.Clamp01(fraction);
+                else _fill.rectTransform.SetSizeWithCurrentAnchors(
+                    RectTransform.Axis.Horizontal, _width * Mathf.Clamp01(fraction));
+            }
+
+            // A width x height capsule drawn pixel by pixel (point filtered, one texel per reference pixel).
+            private static Sprite Pill(int width, int height, Color32 inside, Color32 rim, int rimWidth)
+            {
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+                {
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+                float radius = height * .5f;
+                var pixels = new Color32[width * height];
+                for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float px = x + .5f, dy = y + .5f - radius;
+                    float dx = Mathf.Max(0, Mathf.Max(radius - px, px - (width - radius)));
+                    float distance = Mathf.Sqrt(dx * dx + dy * dy);
+                    pixels[y * width + x] = distance > radius ? new Color32(0, 0, 0, 0)
+                        : distance > radius - rimWidth ? rim : inside;
+                }
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                return Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(.5f, .5f), 100);
+            }
         }
     }
 
     internal sealed class HudPlayerRow
     {
         private readonly TextMeshProUGUI _label;
+        private readonly TextMeshProUGUI _value;
         private readonly TextMeshProUGUI _revive;
         private readonly Image _reviveMeter;
         private readonly Image _portrait;
@@ -908,19 +980,25 @@ namespace LastDescent.UI
             _portraits = portraits;
             _emptyPotion = potion;
             _isLocal = isLocal;
-            float y = isLocal ? 33 : -35;
-            _portrait = Picture(parent, "Portrait", Center, -165, y, isLocal ? 96 : 72, isLocal ? 86 : 66, Color.white);
+            // UI kit "HP / Bản thân và đồng đội" (450x160 frame, offsets from its centre). The teammate row is
+            // 62 px lower. Portrait and bar keep their size before and after the role split.
+            float y = isLocal ? 0 : -62;
+            _portrait = Picture(parent, "Portrait", Center, -183.5f, y + 30.5f, 43, 45, Color.white);
             _portrait.preserveAspect = true;
-            _label = Label(parent, font, "Health Value", Center, 35, y + 14, 320, 22, 9,
-                TextAlignmentOptions.Left);
+            _label = Label(parent, font, "Name", Center, -47, y + 43, 220, 14, 12, TextAlignmentOptions.Left);
+            _label.textWrappingMode = TextWrappingModes.NoWrap;
+            _value = Label(parent, font, "Health Value", Center, 107, y + 43, 84, 14, 12,
+                TextAlignmentOptions.Right);
+            _value.textWrappingMode = TextWrappingModes.NoWrap;
+            _value.color = new Color32(241,234,242,255);
             float height = isLocal ? 16 : 12;
-            _ghost = new Meter(parent, "Health Trail", Center, 35, y - 10, 320, height, Color.white);
-            _meter = new Meter(_ghost.Rect, "Health", Center, 0, 0, 320, height, Grey);
+            _ghost = new Meter(parent, "Health Trail", Center, 3, y + (isLocal ? 20 : 22), 320, height, Color.white, true);
+            _meter = new Meter(_ghost.Rect, "Health", Center, 0, 0, 320, height, Grey, true);
             _meter.Rect.GetComponent<Image>().color = Color.clear;
-            _potion = Picture(parent, "Potion", Center, 207, y + 11, 22, 22, Color.white);
+            _potion = Picture(parent, "Potion", Center, 191, y + 30, 40, 40, Color.white);
             _potion.preserveAspect = true;
-            _reviveMeter = Radial(parent, "Revive Progress", Center, -165, y, 62, ring, Cyan);
-            _revive = Label(parent, font, "Revive Percentage", Center, -165, y, 64, 16, 9,
+            _reviveMeter = Radial(parent, "Revive Progress", Center, -183.5f, y + 30.5f, 48, ring, Cyan);
+            _revive = Label(parent, font, "Revive Percentage", Center, -183.5f, y + 30.5f, 64, 16, 9,
                 TextAlignmentOptions.Center);
             Revive(0);
         }
@@ -998,11 +1076,19 @@ namespace LastDescent.UI
             int index = role switch { PlayerRole.Attacker => 2, PlayerRole.Defender => 3, _ => _isLocal ? 0 : 1 };
             _portrait.sprite = _avatar && _portraits != null && index < _portraits.Length ? _portraits[index] : null;
             _portrait.enabled = _portrait.sprite;
+            // The bar colour belongs to the row's role, whoever is watching: Attacker red, Defender cyan.
             _meter.Color = _down ? Grey : RoleColor(role);
-            string title = role == PlayerRole.None ? (_isLocal ? "PLAYER" : "PARTNER") : role.ToString().ToUpperInvariant();
-            if (_isLocal) title += " \u2022 YOU";
-            _label.text = !_health ? "PARTNER OFFLINE" : _down ? $"{title}  DOWN" :
-                $"{title}  {_health.Current:0}/{_health.Max:0}";
+            if (role == PlayerRole.None)
+            {
+                _label.text = _isLocal ? "YOU" : "TEAMMATE";
+                _label.color = _isLocal ? Gold : new Color32(255,147,69,255);
+            }
+            else
+            {
+                _label.text = role.ToString().ToUpperInvariant() + (_isLocal ? "  \u2022  YOU" : "");
+                _label.color = RoleColor(role);
+            }
+            _value.text = !_health ? "OFFLINE" : _down ? "DOWN" : $"{_health.Current:0}/{_health.Max:0}";
         }
 
         private void HealthChanged(float current, float max)

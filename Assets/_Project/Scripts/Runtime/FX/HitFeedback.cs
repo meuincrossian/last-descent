@@ -8,8 +8,8 @@ using UnityEngine;
 namespace LastDescent.FX
 {
     /// <summary>
-    /// Game feel for anything with a Core <see cref="Health"/>: white flash, squash, hit sparks,
-    /// damage numbers, hit sound, hit-stop on big hits, death puff + shake on death.
+    /// Game feel for anything with a Core <see cref="Health"/>: white flash, squash, hit sparks (particles + pixelfx),
+    /// damage numbers, hit sound, a small camera kick, hit-stop, death puff + shake on death, heal sparkles.
     /// Runs on every machine from Health's client events (cosmetic only). Knockback is done by Health.
     /// The flash briefly swaps each SpriteRenderer to an unlit flash material (works with
     /// Sprite-Lit materials: the original material is restored afterwards).
@@ -32,6 +32,10 @@ namespace LastDescent.FX
         [SerializeField] private FXType _hitFx = FXType.HitSpark;
         [SerializeField] private FXType _deathFx = FXType.EnemyDeathPuff;
         [SerializeField, Range(0f, 1f)] private float _deathShake = 0.3f;
+        [Tooltip("Camera kick for a normal hit (0..1, distance-attenuated).")]
+        [SerializeField, Range(0f, 1f)] private float _hitShake = 0.12f;
+        [Tooltip("Camera kick for a critical hit (0..1, distance-attenuated).")]
+        [SerializeField, Range(0f, 1f)] private float _critShake = 0.35f;
         [SerializeField] private SoundId _hitSound = SoundId.Hit;
 
         private Health _health;
@@ -79,6 +83,9 @@ namespace LastDescent.FX
             Flash();
             Squash();
             FXEvents.Spawn(_hitFx, pos - info.Direction * 0.2f, info.Direction, info.IsCritical ? 1.4f : 1f);
+            FXEvents.PixelFx(info.IsCritical ? PixelFxId.CritHit : PixelFxId.HitSpark, pos, info.Direction);
+            float shake = info.IsCritical ? _critShake : _hitShake;
+            if (shake > 0f) GameEvents.RaiseShake(pos, shake);
             if (_showDamageNumbers)
             {
                 var kind = info.IsCritical ? DamageNumberKind.Critical
@@ -93,12 +100,14 @@ namespace LastDescent.FX
         private void OnHealed(Health health, float amount)
         {
             if (_showDamageNumbers) FXEvents.DamageNumber(transform.position, amount, DamageNumberKind.Heal);
+            FXEvents.PixelFx(PixelFxId.Heal, transform.position, default, 1f, transform);
         }
 
         private void OnDied(Health health)
         {
             Vector2 pos = transform.position;
             FXEvents.Spawn(_deathFx, pos);
+            FXEvents.PixelFx(health.Team == Team.Player ? PixelFxId.DissolveBurn : PixelFxId.Poof, pos);
             if (_deathShake > 0f) GameEvents.RaiseShake(pos, _deathShake);
             HitStopDirector.Report(health, _lastHit, true);
         }

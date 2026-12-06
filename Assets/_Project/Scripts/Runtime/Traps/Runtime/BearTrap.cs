@@ -1,4 +1,5 @@
 using LastDescent.Core;
+using LastDescent.FX;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -108,6 +109,7 @@ namespace LastDescent.Traps
 
         private void OnStateChanged(State previous, State value)
         {
+            if (value == State.Holding) FXEvents.PixelFx(PixelFxId.RootSnare, transform.position);
             if (value != State.Spent) return;
             ReleaseCells();
             FadeOut(_fadeTime, _spentLinger);

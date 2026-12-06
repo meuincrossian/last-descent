@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.FX;
 using UnityEngine;
 
 namespace LastDescent.Player
@@ -21,6 +22,7 @@ namespace LastDescent.Player
         {
             // The host already shows its authoritative copies; other machines spawn cosmetic twins.
             if (!isServer) Spawn(ctx, false);
+            FXEvents.PixelFx(_gun.Pellets > 1 ? PixelFxId.MuzzleShotgun : PixelFxId.MuzzlePistol, ctx.Origin, ctx.Direction);
             if (_gun.ShakeOnAttack > 0f) GameEvents.RaiseShake(ctx.Origin, _gun.ShakeOnAttack);
         }
 

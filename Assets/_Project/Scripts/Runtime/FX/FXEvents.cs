@@ -50,6 +50,25 @@ namespace LastDescent.FX
         public static void Spawn(FXType type, Vector2 position, Vector2 direction = default, float scale = 1f) =>
             SpawnRequested?.Invoke(type, position, direction, scale);
 
+        /// <summary>
+        /// Play a pixelfx sprite-sheet effect (<see cref="PixelFxId"/>) at <paramref name="position"/>, the ground point
+        /// under the event (e.g. a character's feet). A non-zero <paramref name="direction"/> mirrors/tilts directional art
+        /// (slashes, muzzle flashes, sparks); <paramref name="follow"/> makes it move with a body (auras).
+        /// Returns false when nothing plays (missing sheet, or no graphics on a dedicated server) so callers can fall back.
+        /// </summary>
+        public static bool PixelFx(string id, Vector2 position, Vector2 direction = default, float scale = 1f, Transform follow = null) =>
+            PixelFxPlayer.Play(id, position, direction, scale, follow);
+
+        /// <summary>
+        /// Like <see cref="PixelFx"/>, but scaled so the art's horizontal reach equals <paramref name="radius"/> world units
+        /// (match a melee range, splash or slam radius).
+        /// </summary>
+        public static bool PixelFxRadius(string id, Vector2 position, float radius, Vector2 direction = default)
+        {
+            float reach = PixelFxPlayer.Radius(id);
+            return reach > 0f && radius > 0f && PixelFxPlayer.Play(id, position, direction, radius / reach);
+        }
+
         /// <summary>Show a floating number.</summary>
         public static void DamageNumber(Vector2 position, float amount, DamageNumberKind kind = DamageNumberKind.Normal) =>
             DamageNumberRequested?.Invoke(position, amount, kind);

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.FX;
 using PrimeTween;
 using UnityEngine;
 
@@ -58,7 +59,7 @@ namespace LastDescent.Player
                     t.ApplyDamage(new DamageInfo(_def.Damage, dir, _team, _def.Knockback, _sourceClientId));
                 }
             }
-            if (_explosionFx)
+            if (!FXEvents.PixelFxRadius(PixelFxId.SmallExplosion, center, _def.Radius) && _explosionFx)
             {
                 var fx = PoolRegistry.Get(_explosionFx, center, Quaternion.identity);
                 if (fx) fx.transform.localScale = Vector3.one * _def.Radius;

@@ -4,38 +4,28 @@ using LastDescent.DebugTools;
 using LastDescent.Net;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using static LastDescent.UI.UiKit;
 
 namespace LastDescent.UI
 {
     /// <summary>
-    /// Start screen in the Last Descent UI kit style (Figma "LD / UI Kit / Phase 01": colours, pixel buttons,
-    /// dungeon-hall background, panel surfaces). Replaces the IMGUI start screen of <see cref="RoomMenu"/>, which keeps
-    /// the in-game parts (room code banner while waiting, Esc room panel) and the command-line automation.
-    /// Home: PLAY CO-OP (create a room), JOIN ROOM (enter a code), PLAY WITH BOT, CONTROLS, QUIT.
+    /// Start screen, kit Phase 06 "Screen / main": LAST DESCENT title, PLAY CO-OP · HOW TO PLAY · SETTINGS · QUIT GAME,
+    /// dungeon-gate artwork on the right. PLAY CO-OP opens a kit dialog (create a room, join with a code, play with
+    /// the bot); HOW TO PLAY opens <see cref="GuideScreen"/>, SETTINGS <see cref="SettingsScreen"/>, QUIT GAME the
+    /// kit "Screen / quit" confirmation. Replaces the IMGUI start screen of <see cref="RoomMenu"/>.
     /// Shown while the session is offline/connecting; builds its own canvas and survives scene reloads.
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
-        // UI kit colour variables (Last Descent / PC beta).
-        private static readonly Color Void = Hex("#0b111a"), Panel = Hex("#131c2b"), Stone = Hex("#26384b"),
-            Steel = Hex("#718197"), Mist = Hex("#b4c2c7"), Cream = Hex("#f1e7cd"), Gold = Hex("#eeb640"),
-            GoldLo = Hex("#916120"), Danger = Hex("#c87872"), Attacker = Hex("#ff3131"), Defender = Hex("#5ce1e6");
-
-        private const string Common = "WASD  MOVE\nMOUSE / SPACE  ATTACK\nE  TAKE / OPEN / TALK\nH  DRINK POTION\nG  GIVE 20 GOLD";
-        private const string AttackerKeys = "SHIFT  DASH\n1 2 3  PICK WEAPON\nR  NEXT WEAPON\nF  GRENADE\nE AT TRADER  UPGRADE WEAPON";
-        private const string DefenderKeys = "SHIFT  ARMOR\n2 3 4  PICK TRAP\nL-MOUSE  PLACE TRAP\nR-MOUSE  CANCEL\nE AT TRAP  UPGRADE\nT  SEND SUPPLY";
-
         private static MainMenu _instance;
 
         private SessionService _service;
-        private TMP_FontAsset _font;
         private Canvas _canvas;
-        private RectTransform _home, _join, _controls;
-        private PixelButton _play, _joinOpen, _bot, _controlsOpen, _quit, _joinGo, _joinBack, _controlsBack;
+        private RectTransform _home, _play, _join, _quit, _guide;
+        private SettingsScreen _settings;
+        private PixelButton _playOpen, _create, _joinOpen, _bot, _joinGo, _cancelQuit, _guideBack;
         private TMP_InputField _code;
         private TextMeshProUGUI _status;
         private string _error = "";
@@ -52,9 +42,7 @@ namespace LastDescent.UI
 
         private void Awake()
         {
-            var ttf = Resources.Load<Font>("MainMenu/MenuFont");
-            if (ttf) _font = TMP_FontAsset.CreateFontAsset(ttf);
-            EnsureEventSystem();
+            EnsureEventSystem(transform);
             Build();
             // Only once the menu is built: if Build throws, RoomMenu's IMGUI start screen stays as a fallback.
             RoomMenu.StartMenuReplaced = true;
@@ -73,12 +61,12 @@ namespace LastDescent.UI
             if (_canvas.enabled != show)
             {
                 _canvas.enabled = show;
-                if (show) ShowScreen(_home);
+                if (show) Show(null);
             }
             if (!show) return;
 
             bool offline = _service.State == SessionState.Offline && !_busy;
-            foreach (var b in new[] { _play, _joinOpen, _bot, _joinGo })
+            foreach (var b in new[] { _create, _joinOpen, _bot, _joinGo })
             {
                 b.interactable = offline;
                 b.Busy = !offline;
@@ -92,7 +80,12 @@ namespace LastDescent.UI
             _status.color = _error.Length > 0 && _service.State == SessionState.Offline ? Danger : Mist;
 
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && !_home.gameObject.activeSelf) ShowScreen(_home);
+            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            {
+                if (_quit.gameObject.activeSelf || _play.gameObject.activeSelf || _guide.gameObject.activeSelf
+                    || _settings.Root.gameObject.activeSelf) Show(null);
+                else if (_join.gameObject.activeSelf) Show(_play);
+            }
         }
 
         // SessionService lives in the scene and is recreated on every reload.
@@ -122,161 +115,125 @@ namespace LastDescent.UI
             Run(_service.JoinByCodeAsync(code));
         }
 
-        private void ShowScreen(RectTransform screen)
+        /// <summary>Show one overlay (null = just the home screen) and focus its first control.</summary>
+        private void Show(RectTransform overlay)
         {
-            _home.gameObject.SetActive(screen == _home);
-            _join.gameObject.SetActive(screen == _join);
-            _controls.gameObject.SetActive(screen == _controls);
-            var first = screen == _home ? _play : screen == _join ? (Selectable)_code : _controlsBack;
-            if (EventSystem.current) EventSystem.current.SetSelectedGameObject(first.gameObject);
-            if (screen == _join) _code.ActivateInputField();
+            _play.gameObject.SetActive(overlay == _play);
+            _join.gameObject.SetActive(overlay == _join);
+            _quit.gameObject.SetActive(overlay == _quit);
+            _guide.gameObject.SetActive(overlay == _guide);
+            if (overlay == _settings.Root) _settings.Open(); else _settings.Root.gameObject.SetActive(false);
+            Selectable first = overlay == null ? _playOpen : overlay == _play ? _create : overlay == _join ? (Selectable)_code
+                : overlay == _quit ? _cancelQuit : overlay == _guide ? _guideBack : null;
+            if (first) Focus(first);
+            if (overlay == _join) _code.ActivateInputField();
         }
 
-        private static bool IsTestRun() => GameObject.Find("Code-based tests runner") != null;
-
-        private void EnsureEventSystem()
-        {
-            if (EventSystem.current || FindAnyObjectByType<EventSystem>()) return;
-            var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-            es.transform.SetParent(transform, false);
-        }
-
-        // ---------------- Layout (reference 1920x1080) ----------------
+        // ---------------- Layout (kit 1280 × 720, see UiKit) ----------------
 
         private void Build()
         {
-            _canvas = gameObject.AddComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 100; // above the HUD (10)
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
-            gameObject.AddComponent<GraphicRaycaster>();
+            _canvas = AddCanvas(gameObject, 100); // above the HUD (10) and the in-match screens (90)
+            var root = Layer(transform, "Main", ScreenBg);
 
-            // Background: the kit's dungeon hall, filling the screen; a void wash keeps text readable.
-            var bg = new GameObject("Background", typeof(RectTransform)).AddComponent<RawImage>();
-            bg.transform.SetParent(transform, false);
-            var tex = Resources.Load<Texture2D>("MainMenu/Background");
-            if (tex) { tex.filterMode = FilterMode.Point; bg.texture = tex; }
-            else bg.color = Void;
-            bg.raycastTarget = false;
-            var fit = bg.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            fit.aspectRatio = tex ? (float)tex.width / tex.height : 16f / 9f;
-            Stretch(Img(transform, "Wash", new Color(Void.r, Void.g, Void.b, 0.35f)).rectTransform);
-            var left = Img(transform, "Left shade", new Color(Void.r, Void.g, Void.b, 0.55f)).rectTransform;
-            left.anchorMin = Vector2.zero; left.anchorMax = new Vector2(0.42f, 1f); left.offsetMin = left.offsetMax = Vector2.zero;
+            // Artwork: 812 × 720 on the right edge (FILL), with a narrow vignette on its left edge.
+            var art = (RectTransform)Art(root, "Dungeon gate", LoadTexture("Background"), 0, 0, 812, 720).transform.parent;
+            art.anchorMin = new Vector2(1f, 0f); art.anchorMax = Vector2.one; art.pivot = new Vector2(1f, 0.5f);
+            art.anchoredPosition = Vector2.zero; art.sizeDelta = new Vector2(812f * S, 0f);
+            var edge = Shade(art, "Vignette", 0, 0, 68, 720, Direction.LeftToRight,
+                A(ScreenBg, 0.9f), A(ScreenBg, 0.23f), A(ScreenBg, 0f)).rectTransform;
+            edge.anchorMin = Vector2.zero; edge.anchorMax = new Vector2(0f, 1f); edge.sizeDelta = new Vector2(68f * S, 0f);
 
-            // Title block (top left, like the kit's CO-OP LOBBY header).
-            var title = Label(transform, "Title", "LAST DESCENT", 76, Cream, TextAlignmentOptions.Left);
-            Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(120f, -150f), new Vector2(1100f, 100f));
-            AddShadow(title);
-            var rule = Img(transform, "Title rule", GoldLo).rectTransform;
-            Place(rule, new Vector2(0f, 1f), new Vector2(120f, -214f), new Vector2(760f, 6f));
-            var ruleHi = Img(rule, "Highlight", Gold).rectTransform;
-            ruleHi.anchorMin = new Vector2(0f, 0.5f); ruleHi.anchorMax = new Vector2(1f, 1f); ruleHi.offsetMin = ruleHi.offsetMax = Vector2.zero;
-            var sub = Label(transform, "Subtitle", "A TWO-PLAYER DUNGEON RAID", 20, Mist, TextAlignmentOptions.Left);
-            Place(sub.rectTransform, new Vector2(0f, 1f), new Vector2(120f, -250f), new Vector2(1000f, 40f));
-
-            _status = Label(transform, "Status", "", 18, Mist, TextAlignmentOptions.Left);
-            Place(_status.rectTransform, new Vector2(0f, 0f), new Vector2(120f, 70f), new Vector2(1300f, 40f));
-            var hint = Label(transform, "Hint", "ENTER  SELECT     ESC  BACK", 14, Steel, TextAlignmentOptions.Right);
-            Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-80f, 70f), new Vector2(700f, 30f), new Vector2(1f, 0.5f));
-
-            BuildHome();
-            BuildJoin();
-            BuildControls();
-            ShowScreen(_home);
-        }
-
-        private void BuildHome()
-        {
-            _home = Box(transform, "Home", new Vector2(0f, 1f), new Vector2(120f, -320f), new Vector2(520f, 600f), new Vector2(0f, 1f));
-            var size = new Vector2(480f, 84f);
-            _play = MakeButton(_home, "PLAY CO-OP", PixelButton.Variant.Primary, size, 0);
-            _joinOpen = MakeButton(_home, "JOIN ROOM", PixelButton.Variant.Secondary, size, 1);
-            _bot = MakeButton(_home, "PLAY WITH BOT", PixelButton.Variant.Secondary, size, 2);
-            _controlsOpen = MakeButton(_home, "CONTROLS", PixelButton.Variant.Secondary, size, 3);
-            _quit = MakeButton(_home, "QUIT", PixelButton.Variant.Secondary, size, 4);
+            // Left column, pinned to the left edge.
+            _home = Frame(root, "Home");
+            _home.anchorMin = _home.anchorMax = _home.pivot = new Vector2(0f, 0.5f);
+            var title = Label(_home, "Title", "LAST\nDESCENT", 63, 77, 555, 132, 48, Title);
+            title.lineSpacing = 37.5f; // kit: 66 px lines for 48 px type
+            _playOpen = KitButton(_home, "PLAY CO-OP", PixelButton.Variant.Primary, 64, 278, 325, 78, () => { _error = ""; Show(_play); });
+            KitButton(_home, "HOW TO PLAY", PixelButton.Variant.Secondary, 64, 364, 325, 78, () => Show(_guide));
+            KitButton(_home, "SETTINGS", PixelButton.Variant.Secondary, 64, 450, 325, 78, () => Show(_settings.Root));
+            var quit = KitButton(_home, "QUIT GAME", PixelButton.Variant.Secondary, 64, 536, 325, 78, () => Show(_quit));
 #if UNITY_WEBGL
-            _quit.gameObject.SetActive(false); // a browser tab can't quit
+            quit.gameObject.SetActive(false); // a browser tab can't quit
 #endif
-            _play.onClick.AddListener(() => Run(_service.CreateSessionAsync()));
-            _joinOpen.onClick.AddListener(() => { _error = ""; ShowScreen(_join); });
-            _bot.onClick.AddListener(() => { _error = ""; _service.StartSoloWithBot(); });
-            _controlsOpen.onClick.AddListener(() => ShowScreen(_controls));
-            _quit.onClick.AddListener(Application.Quit);
+            Label(_home, "Credits", "CREDITS", 64, 658, 320, 18, 13, Paper);
+
+            BuildPlay(root);
+            BuildJoin(root);
+            BuildQuit(root);
+            _guide = GuideScreen.Build(root, () => Show(null), out _guideBack);
+            _settings = new SettingsScreen(root, () => Show(null));
+
+            // Status line stays on top of every overlay.
+            var top = Frame(root, "Status");
+            top.anchorMin = top.anchorMax = top.pivot = new Vector2(0f, 0.5f);
+            _status = Label(top, "Status", "", 64, 690, 1150, 18, 10, Mist);
+            Show(null);
         }
 
-        private void BuildJoin()
+        private RectTransform Overlay(Transform root, string name)
         {
-            _join = SurfacePanel("Join", new Vector2(660f, 400f));
-            var head = Label(_join, "Heading", "JOIN ROOM", 34, Cream, TextAlignmentOptions.Center);
-            Place(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(600f, 50f));
-            var help = Label(_join, "Help", "ENTER THE ROOM CODE FROM YOUR FRIEND", 14, Mist, TextAlignmentOptions.Center);
-            Place(help.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(600f, 30f));
-            _code = CodeField(_join);
-            _joinBack = PixelButton.Create(_join, "BACK", "BACK", PixelButton.Variant.Secondary, _font, new Vector2(260f, 76f), 22f);
-            Place((RectTransform)_joinBack.transform, new Vector2(0.5f, 0f), new Vector2(-145f, 70f), new Vector2(260f, 76f));
-            _joinGo = PixelButton.Create(_join, "JOIN", "JOIN", PixelButton.Variant.Primary, _font, new Vector2(260f, 76f), 22f);
-            Place((RectTransform)_joinGo.transform, new Vector2(0.5f, 0f), new Vector2(145f, 70f), new Vector2(260f, 76f));
-            _joinBack.onClick.AddListener(() => ShowScreen(_home));
-            _joinGo.onClick.AddListener(Join);
+            var layer = Layer(root, name, Hex("#04060b85")); // kit "Dim menu" #04060b @ 52 %
+            layer.GetComponent<Image>().raycastTarget = true;
+            return layer;
+        }
+
+        // PLAY CO-OP: create a room (share the code), join with a code, or play with the bot.
+        private void BuildPlay(Transform root)
+        {
+            _play = Overlay(root, "Play Co-op");
+            var d = Dialog(Frame(_play), "Dialog", 388, 244, 233, Hex("#677992"), "PLAY CO-OP", Title,
+                "Create a room or join a friend.", out _, out _);
+            _create = KitButton(d, "CREATE ROOM", PixelButton.Variant.Primary, 22, 87, 224, 54, () => Run(_service.CreateSessionAsync()));
+            _joinOpen = KitButton(d, "JOIN ROOM", PixelButton.Variant.Secondary, 262, 87, 224, 54, () => { _error = ""; Show(_join); });
+            _bot = KitButton(d, "PLAY WITH BOT", PixelButton.Variant.Secondary, 22, 157, 224, 54, () => { _error = ""; _service.StartSoloWithBot(); });
+            KitButton(d, "BACK", PixelButton.Variant.Secondary, 262, 157, 224, 54, () => Show(null));
+        }
+
+        private void BuildJoin(Transform root)
+        {
+            _join = Overlay(root, "Join Room");
+            var d = Dialog(Frame(_join), "Dialog", 388, 244, 233, Hex("#677992"), "JOIN ROOM", Title,
+                "Enter the room code from your friend.", out _, out _);
+            _code = CodeField(d);
+            _joinGo = KitButton(d, "JOIN", PixelButton.Variant.Primary, 22, 157, 224, 54, Join);
+            KitButton(d, "BACK", PixelButton.Variant.Secondary, 262, 157, 224, 54, () => Show(_play));
             _code.onSubmit.AddListener(_ => Join());
         }
 
-        private void BuildControls()
+        // Kit "Screen / quit": dimmed menu behind a two-line pixel frame.
+        private void BuildQuit(Transform root)
         {
-            _controls = SurfacePanel("Controls", new Vector2(1240f, 620f));
-            var head = Label(_controls, "Heading", "CONTROLS", 34, Cream, TextAlignmentOptions.Center);
-            Place(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(1000f, 50f));
-            Column(_controls, "BOTH", Cream, Common, -400f);
-            Column(_controls, "ATTACKER", Attacker, AttackerKeys, 0f);
-            Column(_controls, "DEFENDER", Defender, DefenderKeys, 400f);
-            var rule = Label(_controls, "Rule", "ONE PLAYER FALLS = BOTH LOSE.  RUN THROUGH THE GATE FIRST TO BE THE ATTACKER.", 12, Mist, TextAlignmentOptions.Center);
-            Place(rule.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(1160f, 30f));
-            _controlsBack = PixelButton.Create(_controls, "BACK", "BACK", PixelButton.Variant.Secondary, _font, new Vector2(300f, 76f), 22f);
-            Place((RectTransform)_controlsBack.transform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(300f, 76f));
-            _controlsBack.onClick.AddListener(() => ShowScreen(_home));
+            _quit = Overlay(root, "Quit");
+            var f = Frame(_quit);
+            var d = Panel(f, "QUIT GAME?", 428, 222, 424, 277, Hex("#0d141ff7"), Hex("#687a93"));
+            Rim(d, "Inner frame", 10, 10, 404, 257, Hex("#293d56"));
+            Label(d, "Title", "QUIT GAME?", 28, 51, 357, 34, 23, Title);
+            Label(d, "Body", "Close Last Descent and return to the desktop?", 28, 100, 365, 50, 18, Hex("#b5c2d6"), false);
+            Label(d, "Esc", "ESC", 345, 25, 52, 15, 11, Hex("#b5c2d6"), align: TextAlignmentOptions.TopRight);
+            _cancelQuit = KitButton(d, "CANCEL", PixelButton.Variant.Primary, 28, 191, 172, 42, () => Show(null));
+            KitButton(d, "QUIT GAME", PixelButton.Variant.Secondary, 224, 191, 172, 42, Application.Quit);
         }
 
-        private void Column(Transform parent, string title, Color color, string body, float x)
+        // Room code field in the kit's select-field style: framed box, gold uppercase characters.
+        private static TMP_InputField CodeField(Transform parent)
         {
-            var t = Label(parent, title, title, 22, color, TextAlignmentOptions.Left);
-            Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(x, -140f), new Vector2(360f, 36f));
-            var b = Label(parent, title + " keys", body, 13, Cream, TextAlignmentOptions.TopLeft);
-            b.lineSpacing = 40f;
-            Place(b.rectTransform, new Vector2(0.5f, 1f), new Vector2(x, -290f), new Vector2(360f, 240f));
-        }
-
-        // Kit panel (C02): steel edge, dark surface, centred.
-        private RectTransform SurfacePanel(string name, Vector2 size)
-        {
-            var edge = Img(transform, name, Steel).rectTransform;
-            Place(edge, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), size);
-            var face = Img(edge, "Surface", Panel).rectTransform;
-            face.anchorMin = Vector2.zero; face.anchorMax = Vector2.one; face.offsetMin = new Vector2(4f, 4f); face.offsetMax = new Vector2(-4f, -4f);
-            var inset = Img(face, "Inset line", Stone).rectTransform;
-            inset.anchorMin = new Vector2(0f, 1f); inset.anchorMax = Vector2.one; inset.offsetMin = new Vector2(0f, -3f); inset.offsetMax = Vector2.zero;
-            return edge;
-        }
-
-        // Kit room code field (C10): framed box, big gold characters, uppercase.
-        private TMP_InputField CodeField(Transform parent)
-        {
-            var edge = Img(parent, "Code field", Steel).rectTransform;
-            Place(edge, new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(520f, 96f));
-            var face = Img(edge, "Face", Void);
-            Stretch(face.rectTransform, 4f);
+            var box = Panel(parent, "Code field", 22, 87, 464, 54, Hex("#1a2636"), Hex("#384a63"));
+            var face = box.GetChild(0).GetComponent<Image>();
             var viewport = new GameObject("Text Area", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
             viewport.SetParent(face.transform, false);
-            Stretch(viewport, 12f);
-            var text = Label(viewport, "Text", "", 40, Gold, TextAlignmentOptions.Center);
-            Stretch(text.rectTransform);
-            var placeholder = Label(viewport, "Placeholder", "CODE", 40, Stone, TextAlignmentOptions.Center);
-            Stretch(placeholder.rectTransform);
-            var field = edge.gameObject.AddComponent<TMP_InputField>();
+            viewport.anchorMin = Vector2.zero; viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = new Vector2(12f, 6f); viewport.offsetMax = new Vector2(-12f, -6f);
+            var text = Label(viewport, "Text", "", 0, 0, 0, 0, 20, Gold, align: TextAlignmentOptions.Center);
+            var placeholder = Label(viewport, "Placeholder", "CODE", 0, 0, 0, 0, 20, Stone, align: TextAlignmentOptions.Center);
+            foreach (var t in new[] { text, placeholder })
+            {
+                t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
+                t.rectTransform.offsetMin = t.rectTransform.offsetMax = Vector2.zero;
+                t.textWrappingMode = TextWrappingModes.NoWrap;
+            }
+            var field = box.gameObject.AddComponent<TMP_InputField>();
+            face.raycastTarget = true;
             field.targetGraphic = face;
             field.textViewport = viewport;
             field.textComponent = text;
@@ -286,73 +243,9 @@ namespace LastDescent.UI
             field.onValidateInput = (_, _, c) => char.ToUpperInvariant(c);
             field.caretColor = Gold;
             field.customCaretColor = true;
-            field.selectionColor = new Color(Gold.r, Gold.g, Gold.b, 0.3f);
-            if (_font) field.fontAsset = _font;
+            field.selectionColor = A(Gold, 0.3f);
+            if (PixelFont) field.fontAsset = PixelFont;
             return field;
         }
-
-        private PixelButton MakeButton(Transform parent, string text, PixelButton.Variant variant, Vector2 size, int row)
-        {
-            var b = PixelButton.Create(parent, text, text, variant, _font, size, 24f);
-            Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(0f, -row * (size.y + 22f)), size, new Vector2(0f, 1f));
-            return b;
-        }
-
-        private TextMeshProUGUI Label(Transform parent, string name, string text, float size, Color color, TextAlignmentOptions align)
-        {
-            var t = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-            t.transform.SetParent(parent, false);
-            if (_font) t.font = _font;
-            t.text = text;
-            t.fontSize = size;
-            t.color = color;
-            t.alignment = align;
-            t.raycastTarget = false;
-            t.textWrappingMode = TextWrappingModes.Normal;
-            return t;
-        }
-
-        // Hard pixel drop shadow: a dark copy of the text, offset down-right, drawn behind it.
-        private static void AddShadow(TextMeshProUGUI text)
-        {
-            var copy = Instantiate(text, text.transform.parent);
-            copy.name = text.name + " shadow";
-            copy.color = new Color(0f, 0f, 0f, 0.85f);
-            copy.rectTransform.anchoredPosition = text.rectTransform.anchoredPosition + new Vector2(6f, -6f);
-            copy.transform.SetSiblingIndex(text.transform.GetSiblingIndex());
-        }
-
-        private static Image Img(Transform parent, string name, Color color)
-        {
-            var image = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
-            image.transform.SetParent(parent, false);
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
-
-        private static RectTransform Box(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Vector2 pivot)
-        {
-            var r = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            r.SetParent(parent, false);
-            Place(r, anchor, position, size, pivot);
-            return r;
-        }
-
-        private static void Place(RectTransform r, Vector2 anchor, Vector2 position, Vector2 size, Vector2? pivot = null)
-        {
-            r.anchorMin = r.anchorMax = anchor;
-            r.pivot = pivot ?? (anchor.x == 0f ? new Vector2(0f, 0.5f) : new Vector2(0.5f, 0.5f));
-            r.anchoredPosition = position;
-            r.sizeDelta = size;
-        }
-
-        private static void Stretch(RectTransform r, float inset = 0f)
-        {
-            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
-            r.offsetMin = new Vector2(inset, inset); r.offsetMax = new Vector2(-inset, -inset);
-        }
-
-        private static Color Hex(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
     }
 }

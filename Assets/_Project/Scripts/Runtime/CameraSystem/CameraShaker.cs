@@ -16,7 +16,7 @@ namespace LastDescent.CameraSystem
         [Tooltip("Where distance is measured from (usually the Main Camera).")]
         [SerializeField] private Transform _listener;
         [Tooltip("Impulse force at strength 1 and distance 0.")]
-        [SerializeField, Min(0f)] private float _maxForce = 0.5f;
+        [SerializeField, Min(0f)] private float _maxForce = 0.6f;
         [Tooltip("Shakes farther than this (units) are not felt.")]
         [SerializeField, Min(0f)] private float _falloffRadius = 16f;
         [Tooltip("Attenuated strengths below this are ignored.")]

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using AncientDungeon;
 using LastDescent.Core;
+using LastDescent.FX;
 using PrimeTween;
 using Unity.Netcode;
 using UnityEngine;
@@ -231,6 +232,7 @@ namespace LastDescent.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void SpawnFxRpc(Vector2 position)
         {
+            FXEvents.PixelFx(PixelFxId.SpawnPortal, position, default, 0.5f);
             if (_telegraphPrefab)
             {
                 var t = PoolRegistry.Get(_telegraphPrefab, position, Quaternion.identity);

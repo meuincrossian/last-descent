@@ -38,6 +38,9 @@ namespace LastDescent.DebugTools
         /// <summary>True while the UI kit main menu (LastDescent.UI.MainMenu) draws the start screen instead.</summary>
         public static bool StartMenuReplaced { get; set; }
 
+        /// <summary>True while the UI kit in-match screens (LastDescent.UI.MatchScreens) draw the waiting panel and Esc menu instead.</summary>
+        public static bool RoomScreensReplaced { get; set; }
+
         private SessionService _service;
         private string _code = "";
         private string _error = "";
@@ -161,8 +164,8 @@ namespace LastDescent.DebugTools
             Bind(SessionService.Instance);
             RunAutomation();
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && InRoom) _pausePanel = !_pausePanel;
-            if (!InRoom) _pausePanel = false;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && InRoom && !RoomScreensReplaced) _pausePanel = !_pausePanel;
+            if (!InRoom || RoomScreensReplaced) _pausePanel = false;
         }
 
         private void OnDestroy() => Bind(null);
@@ -195,7 +198,7 @@ namespace LastDescent.DebugTools
                 case SessionState.Connecting:
                     if (!StartMenuReplaced) DrawStartMenu(w, h);
                     break;
-                case SessionState.Hosting when PlayerRegistry.All.Count < 2:
+                case SessionState.Hosting when PlayerRegistry.All.Count < 2 && !RoomScreensReplaced:
                     DrawWaiting(w);
                     break;
             }

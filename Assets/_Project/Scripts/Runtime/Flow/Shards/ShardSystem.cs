@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.FX;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -87,6 +88,7 @@ namespace LastDescent.Flow
             var def = Definition(index);
             if (!_pickupPrefab || !def) return;
             Transform target = hasCollector && collector.TryGet(out var no) ? no.transform : null;
+            FXEvents.PixelFx(PixelFxId.CollectBurst, position, default, 1.2f);
             var visual = Instantiate(_pickupPrefab, position, Quaternion.identity);
             visual.Play(def, target, _tuning ? _tuning.ShardGlowSeconds : 1f);
         }
