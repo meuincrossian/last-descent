@@ -24,7 +24,7 @@ namespace LastDescent.DebugTools
             "<b>ATTACKER · NGƯỜI QUA CỔNG TRƯỚC</b>\nKẻ Xung Phong\n\n" +
             "Giữ chuột trái / Space để đánh, game tự ngắm con gần nhất. 3 ô vũ khí: ô 1 vũ khí thô sơ (miễn phí), " +
             "ô 2–3 vũ khí xịn tốn năng lượng.\n\n" +
-            "WASD di chuyển · Shift lướt (hồi 4 s)\n1 2 3 chọn vũ khí · R đổi vũ khí · F lựu đạn\nE nhặt / mở rương · H uống máu";
+            "WASD di chuyển · Shift lướt (hồi 4 s)\n1 2 3 chọn vũ khí · F lựu đạn\nE nhặt / mở rương · H uống máu";
         private const string DefenderText =
             "<b>DEFENDER · NGƯỜI Ở LẠI</b>\nNgười Giữ Ải\n\n" +
             "Giữ hành lang sau lưng Attacker. 3 ô bẫy lấy từ rương thủ hoặc Trader; đặt bẫy trả bằng vàng, mỗi ô có hồi chiêu.\n\n" +
