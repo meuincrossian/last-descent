@@ -6,7 +6,8 @@ namespace LastDescent.CameraSystem
 {
     /// <summary>
     /// Turns <see cref="GameEvents.ShakeRequested"/> into Cinemachine impulses.
-    /// Strength (0..1) is attenuated by the distance between the source and the camera.
+    /// Strength (0..1) is scaled by the player's <see cref="PlayerOptions.ShakeScale"/> (0 = no shake) and attenuated
+    /// by the distance between the source and the camera. Every shake (hits, deaths, tremors, bosses) passes through here.
     /// Needs a <see cref="CinemachineImpulseListener"/> on the CinemachineCameras.
     /// </summary>
     [RequireComponent(typeof(CinemachineImpulseSource))]
@@ -36,7 +37,7 @@ namespace LastDescent.CameraSystem
         {
             var listener = _listener ? _listener : (Camera.main ? Camera.main.transform : transform);
             float distance = Vector2.Distance(position, listener.position);
-            float felt = ShakeMath.Attenuate(strength, distance, _falloffRadius);
+            float felt = ShakeMath.Attenuate(strength * PlayerOptions.ShakeScale, distance, _falloffRadius);
             if (felt < _minStrength || !_source) return;
 
             Vector2 direction = Random.insideUnitCircle.normalized;

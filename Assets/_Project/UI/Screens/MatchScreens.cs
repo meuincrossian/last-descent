@@ -18,10 +18,11 @@ namespace LastDescent.UI
     /// <item>Esc: "Screen / pause" (CONTINUE · LEAVE ROOM) and "Screen / leave" (STAY · LEAVE ROOM).</item>
     /// <item>Host with fewer than 2 players: a non-blocking "waiting for player" / "teammate disconnected" panel
     /// (kit "Match Menu / Phase 2" dialog, Connection Error style) with the room code, COPY CODE and LEAVE ROOM.
-    /// It hides as soon as the teammate (re)joins.</item>
+    /// When the teammate drops mid-run the run is paused (<see cref="PlayerSpawner.WaitingForPartner"/>) and the panel
+    /// shows the reconnect countdown. It hides as soon as the teammate (re)joins.</item>
     /// <item><see cref="GameEvents.ShardCollected"/>: "Screen / shard_ember|arcane|crimson|abyss".</item>
     /// <item><see cref="GameEvents.RunEnded"/> (victory): "Screen / gather" → "seal" → "gate" → "victory";
-    /// (defeat): "Screen / defeat" (also when <see cref="PlayerSpawner.PartnerLost"/> ends the run).</item>
+    /// (defeat): "Screen / defeat" (also when <see cref="PlayerSpawner.PartnerLost"/> ends the run after the countdown).</item>
     /// </list>
     /// Event screens queue and advance with their button. The screens only display state and call
     /// <see cref="SessionService.LeaveAsync"/>; they never change the run. Replaces <see cref="RoomMenu"/>'s IMGUI
@@ -133,7 +134,10 @@ namespace LastDescent.UI
             {
                 _waitTitle.text = _hadPartner ? "TEAMMATE DISCONNECTED" : "WAITING FOR PLAYER";
                 _waitTitle.color = _waitStroke.color = _hadPartner ? Hex("#ff3131") : Title;
-                _waitBody.text = _hadPartner ? $"REJOIN CODE  <color=#ffbd59>{_service.JoinCode}</color>"
+                int left = PlayerSpawner.ReconnectSecondsLeft;
+                _waitBody.text = PlayerSpawner.WaitingForPartner
+                    ? $"WAITING TO RECONNECT  <color=#ffbd59>{left / 60}:{left % 60:00}</color>  ·  CODE <color=#ffbd59>{_service.JoinCode}</color>"
+                    : _hadPartner ? $"REJOIN CODE  <color=#ffbd59>{_service.JoinCode}</color>"
                     : $"ROOM CODE  <color=#ffbd59>{_service.JoinCode}</color>  (1/2)";
             }
 

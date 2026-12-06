@@ -241,6 +241,8 @@ namespace LastDescent.UI
             GameEvents.Notify += Notify;
             GameEvents.PlayerDowned += PlayerDowned;
             GameEvents.ReviveProgress += ReviveProgress;
+            PlayerOptions.Changed += ApplyHudScale;
+            ApplyHudScale();
             FindPlayers();
         }
 
@@ -256,10 +258,18 @@ namespace LastDescent.UI
             GameEvents.Notify -= Notify;
             GameEvents.PlayerDowned -= PlayerDowned;
             GameEvents.ReviveProgress -= ReviveProgress;
+            PlayerOptions.Changed -= ApplyHudScale;
             BindLocal(null);
             BindPartner(null);
             BindRun(null);
             ClearEnemyBars();
+        }
+
+        // Settings "HUD scale" (0.5..1): a larger reference resolution draws the whole HUD smaller.
+        private void ApplyHudScale()
+        {
+            if (TryGetComponent(out CanvasScaler scaler))
+                scaler.referenceResolution = new Vector2(1920, 1080) / Mathf.Clamp(PlayerOptions.HudScale, 0.5f, 1f);
         }
 
         private void LocalSpawned(GameObject player)
@@ -881,6 +891,7 @@ namespace LastDescent.UI
             label.alignment = alignment;
             label.raycastTarget = false;
             label.richText = false;
+            ScaledText.Attach(label);
             return label;
         }
 

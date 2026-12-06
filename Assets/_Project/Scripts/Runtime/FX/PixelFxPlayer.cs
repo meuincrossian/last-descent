@@ -72,6 +72,13 @@ namespace LastDescent.FX
         private const int SortingOrder = 10;
         private const string UnlitShader = "Universal Render Pipeline/2D/Sprite-Unlit-Default";
 
+        // The brightest bursts, drawn translucent under PlayerOptions.ReduceMotion (photosensitivity).
+        private static readonly HashSet<string> Flashy = new()
+        {
+            PixelFxId.CritHit, PixelFxId.DarkExplosion, PixelFxId.SmallExplosion, PixelFxId.MuzzleShotgun, PixelFxId.DashStrike,
+        };
+        private static readonly Color Dimmed = new(1f, 1f, 1f, 0.35f);
+
         private static readonly Dictionary<string, PixelFxSheet> Sheets = new();
         private static readonly Stack<PixelFxInstance> Pool = new();
         private static Material _material;
@@ -80,7 +87,8 @@ namespace LastDescent.FX
         /// <summary>
         /// Play effect <paramref name="id"/> once. A non-zero <paramref name="direction"/> mirrors the art when it points
         /// left and tilts it toward the direction; <paramref name="follow"/> parents it so it moves with a body.
-        /// Returns false if nothing plays (unknown sheet, or no graphics device on a dedicated server).
+        /// With <see cref="PlayerOptions.ReduceMotion"/> the flashiest sheets (crit-hit, explosions, shotgun muzzle,
+        /// dash-strike) play dimmed. Returns false if nothing plays (unknown sheet, or no graphics device on a dedicated server).
         /// </summary>
         public static bool Play(string id, Vector2 position, Vector2 direction = default, float scale = 1f, Transform follow = null)
         {
@@ -95,7 +103,7 @@ namespace LastDescent.FX
             float angle = direction.sqrMagnitude > 1e-8f ? Mathf.Atan2(direction.y, Mathf.Abs(direction.x)) * Mathf.Rad2Deg : 0f;
             t.SetPositionAndRotation(new Vector3(position.x, position.y, 0f), Quaternion.Euler(0f, 0f, flip ? -angle : angle));
             t.localScale = new Vector3(flip ? -scale : scale, scale, 1f);
-            fx.Play(sheet);
+            fx.Play(sheet, PlayerOptions.ReduceMotion && Flashy.Contains(id) ? Dimmed : Color.white);
             return true;
         }
 

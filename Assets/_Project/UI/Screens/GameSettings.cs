@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LastDescent.Core;
 using UnityEngine;
 
 namespace LastDescent.UI
@@ -6,8 +7,10 @@ namespace LastDescent.UI
     /// <summary>
     /// Player options shown on the Settings screen (kit Phase 06 "Screen / setting_*"), stored in PlayerPrefs.
     /// <see cref="Apply"/> pushes the ones the engine can take directly: master volume (AudioListener), mute when
-    /// unfocused, display mode, resolution, vertical sync and the framerate limit. The other values are stored so
-    /// gameplay/HUD code can read <see cref="Current"/> when it supports them.
+    /// unfocused, display mode, resolution, vertical sync and the framerate limit; it also copies the comfort, text,
+    /// HUD and audio options into <see cref="PlayerOptions"/> (read by the runtime/HUD assemblies) and raises
+    /// <see cref="PlayerOptions.Changed"/>. The other values are stored so gameplay/HUD code can read <see cref="Current"/>
+    /// when it supports them.
     /// </summary>
     public sealed class GameSettings
     {
@@ -17,6 +20,8 @@ namespace LastDescent.UI
         public static readonly string[] DisplayModes = { "Fullscreen", "Windowed" };
         /// <summary>Framerate limit choices; 0 = unlimited.</summary>
         public static readonly int[] FrameLimits = { 30, 60, 120, 144, 0 };
+        /// <summary>Text size choices (font size multipliers).</summary>
+        public static readonly float[] TextSizes = { 1f, 1.25f, 1.5f };
 
         /// <summary>Saved settings (loaded on first use).</summary>
         public static GameSettings Current => _current ??= Load();
@@ -29,6 +34,8 @@ namespace LastDescent.UI
         public bool TrapPreview = true;
         /// <summary>Show prompts for role changes and pickups.</summary>
         public bool HudNotifications = true;
+        /// <summary>Camera shake strength 0 (off) .. 1.</summary>
+        public float ScreenShake = 1f;
         // Video
         /// <summary>Index into <see cref="DisplayModes"/>.</summary>
         public int DisplayMode;
@@ -56,6 +63,8 @@ namespace LastDescent.UI
         public bool ColorAssist;
         /// <summary>Strengthen readable foreground cues.</summary>
         public bool HighContrast;
+        /// <summary>Index into <see cref="TextSizes"/>.</summary>
+        public int TextSize;
         // Language / network
         /// <summary>Show subtitles for narrative lines.</summary>
         public bool Subtitles = true;
@@ -106,10 +115,17 @@ namespace LastDescent.UI
             return list;
         }
 
-        /// <summary>Push the engine-level settings.</summary>
+        /// <summary>Push the engine-level settings and the runtime <see cref="PlayerOptions"/>.</summary>
         public void Apply()
         {
             ApplyVolume(this);
+            PlayerOptions.ShakeScale = Mathf.Clamp01(ScreenShake) * (ReduceMotion ? 0.5f : 1f);
+            PlayerOptions.ReduceMotion = ReduceMotion;
+            PlayerOptions.TextScale = TextSizes[Mathf.Clamp(TextSize, 0, TextSizes.Length - 1)];
+            PlayerOptions.HudScale = Mathf.Clamp(HudScale, 0.5f, 1f);
+            PlayerOptions.Music = Mathf.Clamp01(Music);
+            PlayerOptions.Sfx = Mathf.Clamp01(Sfx);
+            PlayerOptions.RaiseChanged();
             QualitySettings.vSyncCount = VSync ? 1 : 0;
             int limit = FrameLimits[Mathf.Clamp(FrameLimit, 0, FrameLimits.Length - 1)];
             Application.targetFrameRate = limit > 0 ? limit : -1;
@@ -130,6 +146,8 @@ namespace LastDescent.UI
             {
                 TutorialHints = B("tutorialHints", d.TutorialHints), TrapPreview = B("trapPreview", d.TrapPreview),
                 HudNotifications = B("hudNotifications", d.HudNotifications),
+                ScreenShake = PlayerPrefs.GetFloat(Prefix + "screenShake", d.ScreenShake),
+                TextSize = PlayerPrefs.GetInt(Prefix + "textSize", d.TextSize),
                 DisplayMode = PlayerPrefs.GetInt(Prefix + "displayMode", d.DisplayMode),
                 Width = PlayerPrefs.GetInt(Prefix + "width", 0), Height = PlayerPrefs.GetInt(Prefix + "height", 0),
                 VSync = B("vsync", d.VSync), FrameLimit = PlayerPrefs.GetInt(Prefix + "frameLimit", d.FrameLimit),
@@ -145,6 +163,7 @@ namespace LastDescent.UI
         private void Save()
         {
             SetB("tutorialHints", TutorialHints); SetB("trapPreview", TrapPreview); SetB("hudNotifications", HudNotifications);
+            PlayerPrefs.SetFloat(Prefix + "screenShake", ScreenShake); PlayerPrefs.SetInt(Prefix + "textSize", TextSize);
             PlayerPrefs.SetInt(Prefix + "displayMode", DisplayMode);
             PlayerPrefs.SetInt(Prefix + "width", Width); PlayerPrefs.SetInt(Prefix + "height", Height);
             SetB("vsync", VSync); PlayerPrefs.SetInt(Prefix + "frameLimit", FrameLimit);

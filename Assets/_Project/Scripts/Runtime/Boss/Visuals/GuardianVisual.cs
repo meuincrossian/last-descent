@@ -1,3 +1,4 @@
+using LastDescent.Core;
 using PrimeTween;
 using UnityEngine;
 
@@ -89,12 +90,12 @@ namespace LastDescent.Boss
             }
         }
 
-        /// <summary>Brief white flash of the sprite.</summary>
+        /// <summary>Brief white flash of the sprite (softer under <see cref="PlayerOptions.ReduceMotion"/>).</summary>
         public void Flash()
         {
             if (!_sprite) return;
             StopSpriteTweens();
-            _sprite.color = _flashColor;
+            _sprite.color = Color.Lerp(_tint, _flashColor, PlayerOptions.FlashStrength);
             Tween.Color(_sprite, _tint, _flashTime * 2f, Ease.OutQuad);
         }
 

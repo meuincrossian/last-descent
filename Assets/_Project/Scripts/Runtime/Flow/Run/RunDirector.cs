@@ -102,6 +102,7 @@ namespace LastDescent.Flow
                 SealCore.Destroyed += OnCoreDestroyed;
                 BossEncounter.Defeated += OnBossDefeated;
                 GameEvents.RunEnded += OnRunEndedFallback;
+                GameEvents.RoleAssigned += OnRoleAssigned;
                 if (_map) EnterLobby(); else Debug.LogError("[Flow] RunDirector has no DungeonMap.", this);
             }
             ApplyDoors(false);
@@ -123,6 +124,7 @@ namespace LastDescent.Flow
             SealCore.Destroyed -= OnCoreDestroyed;
             BossEncounter.Defeated -= OnBossDefeated;
             GameEvents.RunEnded -= OnRunEndedFallback;
+            GameEvents.RoleAssigned -= OnRoleAssigned;
             foreach (var s in _subscribed) { s.EncounterCleared -= OnEncounterCleared; s.PressureCleared -= OnPressureCleared; }
             _subscribed.Clear();
         }
@@ -156,7 +158,8 @@ namespace LastDescent.Flow
 
         private void Update()
         {
-            if (!IsServer || !IsSpawned || !_map) return;
+            // Paused while a teammate reconnects (PlayerSpawner): no phase can advance on a missing player.
+            if (!IsServer || !IsSpawned || !_map || GameTime.IsPaused) return;
             _phaseTime += Time.deltaTime;
             if (_corridor3Draining) TickDrain();
             if (_busy) return;
@@ -280,6 +283,15 @@ namespace LastDescent.Flow
             SpawnChest(_attackChestPrefab, _map.AttackChestPoint);
             if (_defender != null) SpawnChest(_defenseChestPrefab, _map.DefenseChestPoint);
             SetPhase(RoundPhase.Round2Medium);
+        }
+
+        // A teammate who rejoins mid-run gets a new avatar with their old role: point the role slot at it.
+        private void OnRoleAssigned(GameObject player, PlayerRole role)
+        {
+            var avatar = player ? player.GetComponent<IPlayerAvatar>() : null;
+            if (!IsServer || avatar == null) return;
+            if (role == PlayerRole.Attacker) _attacker = avatar;
+            else if (role == PlayerRole.Defender) _defender = avatar;
         }
 
         private void SpawnChest(RoleChest prefab, Transform at)

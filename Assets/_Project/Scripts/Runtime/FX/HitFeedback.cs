@@ -131,7 +131,7 @@ namespace LastDescent.FX
                 r.sharedMaterial = mat;
                 r.GetPropertyBlock(_block);
                 _block.SetColor(FlashColorId, _flashColor);
-                _block.SetFloat(FlashAmountId, 1f);
+                _block.SetFloat(FlashAmountId, PlayerOptions.FlashStrength);
                 r.SetPropertyBlock(_block);
             }
             yield return new WaitForSecondsRealtime(_flashSeconds);

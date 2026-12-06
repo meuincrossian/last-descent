@@ -165,6 +165,7 @@ namespace LastDescent.UI
             t.textWrappingMode = TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
             Place(t.rectTransform, x, y, w, h);
+            ScaledText.Attach(t);
             return t;
         }
 

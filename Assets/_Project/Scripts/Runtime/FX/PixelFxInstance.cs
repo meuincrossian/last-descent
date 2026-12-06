@@ -17,8 +17,9 @@ namespace LastDescent.FX
 
         private void Awake() => _renderer = GetComponent<SpriteRenderer>();
 
-        internal void Play(PixelFxSheet sheet)
+        internal void Play(PixelFxSheet sheet, Color tint)
         {
+            _renderer.color = tint;
             _sheet = sheet;
             _frame = 0;
             _time = 0f;

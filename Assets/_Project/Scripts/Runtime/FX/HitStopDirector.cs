@@ -15,10 +15,10 @@ namespace LastDescent.FX
     {
         [SerializeField] private HitStopSettings _settings;
 
-        /// <summary>Report a hit on <paramref name="target"/> (called by <see cref="HitFeedback"/>).</summary>
+        /// <summary>Report a hit on <paramref name="target"/> (called by <see cref="HitFeedback"/>). Skipped under <see cref="PlayerOptions.ReduceMotion"/>.</summary>
         public static void Report(Health target, in DamageInfo info, bool killed)
         {
-            if (!Instance || !target) return;
+            if (!Instance || !target || PlayerOptions.ReduceMotion) return;
             var t = Instance._settings ? Instance._settings.Thresholds : HitStopThresholds.Default;
             float seconds = HitStopRules.Duration(t, info.Amount, target.Max, info.IsCritical, killed, InvolvesLocalPlayer(target, info));
             if (seconds > 0f) GameTime.HitStop(seconds);

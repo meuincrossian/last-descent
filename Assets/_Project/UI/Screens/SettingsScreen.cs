@@ -106,6 +106,7 @@ namespace LastDescent.UI
                     Toggle(p, 0, "Tutorial hints", "Show contextual controls and interaction hints.", () => s.TutorialHints, v => s.TutorialHints = v);
                     Toggle(p, 1, "Trap placement preview", "Highlight valid cells and the tile under the pointer.", () => s.TrapPreview, v => s.TrapPreview = v);
                     Toggle(p, 2, "HUD notifications", "Show prompts for role changes and pickups.", () => s.HudNotifications, v => s.HudNotifications = v);
+                    Slider(p, 3, "Screen shake", "Scale camera shake from hits and explosions.", 0f, 1f, () => s.ScreenShake, v => s.ScreenShake = v);
                     break;
                 case 1:
                     Select(p, 0, "Display mode", "Choose how the game is shown on the desktop.", GameSettings.DisplayModes,
@@ -133,13 +134,15 @@ namespace LastDescent.UI
                     break;
                 case 4:
                     Slider(p, 0, "HUD scale", "Adjust the size of persistent UI.", 0.5f, 1f, () => s.HudScale, v => s.HudScale = v);
-                    Toggle(p, 1, "Reduce motion", "Soften nonessential flashes and camera shake.", () => s.ReduceMotion, v => s.ReduceMotion = v);
+                    Toggle(p, 1, "Reduce motion", "Soften flashes and camera shake, skip hit-stop.", () => s.ReduceMotion, v => s.ReduceMotion = v);
                     Toggle(p, 2, "Color assistance", "Choose a color-vision filter preset.", () => s.ColorAssist, v => s.ColorAssist = v);
                     Toggle(p, 3, "High contrast prompts", "Strengthen readable foreground cues.", () => s.HighContrast, v => s.HighContrast = v);
                     break;
                 case 5:
                     Select(p, 0, "Interface language", "Change the language of menus and HUD text.", new[] { "English" }, () => 0, _ => { });
                     Toggle(p, 1, "Subtitles", "Show subtitles for narrative lines.", () => s.Subtitles, v => s.Subtitles = v);
+                    Select(p, 2, "Text size", "Enlarge menu and HUD text where it fits.",
+                        Array.ConvertAll(GameSettings.TextSizes, k => $"{Mathf.RoundToInt(k * 100f)}%"), () => s.TextSize, v => s.TextSize = v);
                     break;
                 default:
                     Select(p, 0, "Join method", "Share a room code with your teammate to play together.", new[] { "Room code" }, () => 0, _ => { });

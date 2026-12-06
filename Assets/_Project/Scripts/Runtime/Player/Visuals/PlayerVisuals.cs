@@ -110,12 +110,12 @@ namespace LastDescent.Player
             if (changed || restart) _animator.Play(CharacterAnim.StateName(action, facing), 0, 0f);
         }
 
-        /// <summary>White/red flash when hit (works with both skins).</summary>
+        /// <summary>White/red flash when hit (works with both skins); softer under <see cref="PlayerOptions.ReduceMotion"/>.</summary>
         public void Flash(Color color, float duration)
         {
             if (!_renderer) return;
             Tween.StopAll(_renderer);
-            _renderer.color = color;
+            _renderer.color = Color.Lerp(_baseColor, color, PlayerOptions.FlashStrength);
             Tween.Color(_renderer, _baseColor, duration);
         }
 

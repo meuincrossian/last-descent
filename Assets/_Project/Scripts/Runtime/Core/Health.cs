@@ -83,6 +83,18 @@ namespace LastDescent.Core
             else _current.Value = Mathf.Min(_current.Value, _maxHealth);
         }
 
+        /// <summary>
+        /// Server: set current and max HP directly, with no hit or heal events (a teammate who rejoins mid-run gets
+        /// their HP back). Current is kept at 1 or more, so this never kills.
+        /// </summary>
+        public void ServerRestore(float current, float max)
+        {
+            if (!IsServer || !IsSpawned) return;
+            _maxHealth = Mathf.Max(1f, max);
+            _max.Value = _maxHealth;
+            _current.Value = Mathf.Clamp(current, 1f, _maxHealth);
+        }
+
         /// <inheritdoc/>
         public void ApplyDamage(in DamageInfo info)
         {
