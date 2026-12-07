@@ -116,6 +116,7 @@ GameObject:
   - component: {fileID: 3250319451560372138}
   - component: {fileID: 7575866155766348766}
   - component: {fileID: 4473261318983050791}
+  - component: {fileID: 8461093725146023317}
   - component: {fileID: 6861018269451632240}
   - component: {fileID: 6021734343652471024}
   - component: {fileID: 4837779371940137503}
@@ -249,6 +250,23 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 1
   m_Constraints: 4
+--- !u!114 &8461093725146023317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2660915076420358216}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80d7c879794dfda4687da0e400131852, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkRigidbody2D
+  ShowTopMostFoldoutHeaderGroup: 1
+  NetworkRigidbodyBaseExpanded: 0
+  UseRigidBodyForMotion: 0
+  AutoUpdateKinematicState: 1
+  AutoSetKinematicOnDespawn: 1
 --- !u!58 &6861018269451632240
 CircleCollider2D:
   m_ObjectHideFlags: 0

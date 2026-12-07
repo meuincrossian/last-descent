@@ -48,5 +48,60 @@ namespace LastDescent.Tests.Traps
             Assert.AreEqual(new Vector2(3f, 1f), size);
             Assert.AreEqual(Vector2.zero, offset);
         }
+
+        [TestCase(1f, 0f, 0)]
+        [TestCase(1f, 1f, 1)]
+        [TestCase(0f, 1f, 2)]
+        [TestCase(-1f, 0.2f, 4)]
+        [TestCase(0f, -1f, 6)]
+        [TestCase(0.9f, -1f, 7)]
+        public void Direction8_QuantizesToNearest45(float x, float y, int expected)
+        {
+            Assert.AreEqual(expected, GridMath.Direction8(new Vector2(x, y), 3));
+        }
+
+        [Test]
+        public void Direction8_ZeroKeepsFallback() => Assert.AreEqual(5, GridMath.Direction8(Vector2.zero, 5));
+
+        [Test]
+        public void DirectionSteps_WrapsTheShortWay()
+        {
+            Assert.AreEqual(1, GridMath.DirectionSteps(0, 7));
+            Assert.AreEqual(4, GridMath.DirectionSteps(2, 6));
+            Assert.AreEqual(0, GridMath.DirectionSteps(3, 3));
+        }
+
+        [Test]
+        public void IsFrontCell_FacingRight_IsTheThreeCellsOnTheRight()
+        {
+            var c = new Vector2Int(10, 10);
+            Assert.IsTrue(GridMath.IsFrontCell(c, 0, new Vector2Int(11, 9)));
+            Assert.IsTrue(GridMath.IsFrontCell(c, 0, new Vector2Int(11, 10)));
+            Assert.IsTrue(GridMath.IsFrontCell(c, 0, new Vector2Int(11, 11)));
+            Assert.IsFalse(GridMath.IsFrontCell(c, 0, new Vector2Int(10, 11)));
+            Assert.IsFalse(GridMath.IsFrontCell(c, 0, new Vector2Int(9, 10)));
+            Assert.IsFalse(GridMath.IsFrontCell(c, 0, c));
+            Assert.IsFalse(GridMath.IsFrontCell(c, 0, new Vector2Int(12, 10)));
+        }
+
+        [Test]
+        public void IsFrontCell_FacingDownRight_WrapsToRightAndDown()
+        {
+            var c = Vector2Int.zero;
+            Assert.IsTrue(GridMath.IsFrontCell(c, 7, new Vector2Int(1, 0)));
+            Assert.IsTrue(GridMath.IsFrontCell(c, 7, new Vector2Int(1, -1)));
+            Assert.IsTrue(GridMath.IsFrontCell(c, 7, new Vector2Int(0, -1)));
+            Assert.IsFalse(GridMath.IsFrontCell(c, 7, new Vector2Int(1, 1)));
+        }
+
+        [Test]
+        public void NearestFrontCell_PicksFrontCellClosestToPointer()
+        {
+            var c = new Vector2Int(10, 10);
+            Assert.AreEqual(new Vector2Int(11, 11), GridMath.NearestFrontCell(c, 0, new Vector2(13f, 15f)));
+            Assert.AreEqual(new Vector2Int(11, 10), GridMath.NearestFrontCell(c, 0, new Vector2(20f, 10.5f)));
+            // Pointer behind the Defender still lands on a front cell.
+            Assert.AreEqual(new Vector2Int(11, 9), GridMath.NearestFrontCell(c, 0, new Vector2(5f, 2f)));
+        }
     }
 }

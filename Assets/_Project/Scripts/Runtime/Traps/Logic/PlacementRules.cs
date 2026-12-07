@@ -19,6 +19,8 @@ namespace LastDescent.Traps
         OnCooldown,
         NoAttacker,
         NotEnoughEnergy,
+        /// <summary>The cell is not one of the 3 cells in front of the Defender.</summary>
+        NotInReach,
     }
 
     /// <summary>

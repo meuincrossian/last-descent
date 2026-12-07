@@ -13,8 +13,11 @@ namespace LastDescent.Traps
     /// <c>[1] weapon  [2] [3] [4] traps</c>: the three trap slots start empty and are filled by the defense chest
     /// or the Trader (this component is an <see cref="IItemReceiver"/> for <see cref="TrapDefinition"/>).
     /// Key 1 (or right click) goes back to the weapon; keys 2-4 pick a trap, then left click places it.
+    /// Reach (playtest 3, GP-02): a trap may only go on one of the 3 cells in front of the Defender (the neighbour
+    /// in its 8-way facing, from <see cref="PlayerMotor.LastMoveDirection"/>, and the two beside it); the ghost snaps
+    /// to the front cell nearest the pointer and the 8 surrounding cells are drawn with the front 3 bright.
     /// A placement costs gold and recharges that slot for <see cref="TrapDefinition.PlaceCooldown"/> seconds.
-    /// The owner shows a local ghost; the server validates every request (role, build zone, free cell, gold, cooldown).
+    /// The owner shows a local ghost; the server validates every request (reach, role, build zone, free cell, gold, cooldown).
     /// </summary>
     [DisallowMultipleComponent]
     public class TrapPlacer : NetworkBehaviour, IAttackBlocker, IItemReceiver
@@ -30,6 +33,13 @@ namespace LastDescent.Traps
         [SerializeField] private ItemDatabase _itemDatabase;
         [Tooltip("Size of the blocker check per cell (walls, cover, obstacles, doors).")]
         [SerializeField, Range(0.1f, 1f)] private float _blockerProbe = 0.8f;
+        [Tooltip("Server reach check: how far (units) the Defender's synced position may be off from the owner's (network lag).")]
+        [SerializeField, Range(0f, 0.9f)] private float _reachTolerance = 0.45f;
+
+        // 8-way facing (GridMath.Neighbours index), written by the owner from the motor's last move direction.
+        // Starts at 6 (down), matching PlayerMotor.LastMoveDirection's default.
+        private readonly NetworkVariable<byte> _facing = new(6,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         private readonly NetworkVariable<FixedString64Bytes> _trap0 = new();
         private readonly NetworkVariable<FixedString64Bytes> _trap1 = new();
@@ -40,6 +50,7 @@ namespace LastDescent.Traps
         private IPlayerAvatar _avatar;
         private Wallet _wallet;
         private WeaponHolder _weapons; // its energy pool is the Defender's mana
+        private PlayerMotor _motor;
         private IntentBinding _intent;
         private PlacementGhost _ghost;
         private int _slot = -1; // -1 = weapon in hand, 0..2 = trap slot
@@ -66,6 +77,10 @@ namespace LastDescent.Traps
         public TrapDefinition Selected => _slot >= 0 ? _traps[_slot] : null;
         /// <summary>Current preview result (owner).</summary>
         public BuildResult Preview => _preview;
+        /// <summary>8-way facing used for trap reach (index into <see cref="GridMath.Neighbours"/>). Synced from the owner.</summary>
+        public int ReachFacing => _facing.Value;
+        /// <summary>Grid cell the Defender stands in (this machine's view of its position).</summary>
+        public Vector2Int Cell => GridMath.WorldToCell(transform.position);
         /// <summary>True while this player is the Defender.</summary>
         public bool IsDefender => _avatar != null && _avatar.Role == PlayerRole.Defender;
         /// <inheritdoc/>
@@ -88,6 +103,7 @@ namespace LastDescent.Traps
             _avatar = GetComponent<IPlayerAvatar>();
             _wallet = GetComponent<Wallet>();
             _weapons = GetComponent<WeaponHolder>();
+            _motor = GetComponent<PlayerMotor>();
             _intent = new IntentBinding(gameObject, Subscribe, Unsubscribe);
         }
 
@@ -125,15 +141,21 @@ namespace LastDescent.Traps
         {
             if (!IsSpawned || !IsOwner) return;
             _intent.Refresh();
+            if (_motor)
+            {
+                var facing = (byte)GridMath.Direction8(_motor.LastMoveDirection, _facing.Value);
+                if (facing != _facing.Value) _facing.Value = facing;
+            }
             if (!IsDefender || _intent.Current == null || Selected == null) { if (_ghost) _ghost.Hide(); return; }
-            var anchor = GridMath.WorldToCell(_intent.Current.PointerWorld);
+            var center = Cell;
+            var anchor = GridMath.NearestFrontCell(center, ReachFacing, _intent.Current.PointerWorld);
             var result = Validate(_slot, anchor);
             if (result != _preview)
             {
                 _preview = result;
                 PlacementValidityChanged?.Invoke(result == BuildResult.Ok, result);
             }
-            if (_ghost) _ghost.Show(Selected, anchor, result == BuildResult.Ok);
+            if (_ghost) _ghost.Show(Selected, anchor, result == BuildResult.Ok, center, ReachFacing);
         }
 
         // ---------- Public API (owner; used by input and by the bot) ----------
@@ -165,14 +187,34 @@ namespace LastDescent.Traps
         /// <summary>Owner: put the trap away and take the weapon back (right click).</summary>
         public void CancelPlacement() => SetSelection(-1);
 
-        /// <summary>Owner: ask the server to place the selected trap at <paramref name="world"/>.</summary>
+        /// <summary>
+        /// Owner: ask the server to place the selected trap on the front cell nearest <paramref name="world"/>
+        /// (the pointer for a human, the target cell for the bot).
+        /// </summary>
         public void RequestPlace(Vector2 world)
         {
             if (!IsDefender || _slot < 0) return;
-            var anchor = GridMath.WorldToCell(world);
+            int facing = ReachFacing;
+            var anchor = GridMath.NearestFrontCell(Cell, facing, world);
             var local = Validate(_slot, anchor);
             if (local == BuildResult.NotEnoughScrap || local == BuildResult.NotEnoughEnergy || local == BuildResult.OnCooldown) { RaiseResult(BuildAction.Place, local); return; }
-            PlaceRpc(_slot, anchor.x, anchor.y);
+            PlaceRpc(_slot, anchor.x, anchor.y, (byte)facing);
+        }
+
+        /// <summary>
+        /// Server reach rule: <paramref name="anchor"/> must be a front cell for facing <paramref name="facing"/>
+        /// (the owner's view, at most one 45° step from the synced <see cref="ReachFacing"/>) of a cell within
+        /// the reach tolerance of this machine's position of the Defender.
+        /// </summary>
+        public bool InReach(Vector2Int anchor, int facing)
+        {
+            if (facing < 0 || facing > 7 || GridMath.DirectionSteps(facing, ReachFacing) > 1) return false;
+            Vector2 pos = transform.position;
+            float t = _reachTolerance;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                    if (GridMath.IsFrontCell(GridMath.WorldToCell(pos + new Vector2(sx * t, sy * t)), facing, anchor)) return true;
+            return GridMath.IsFrontCell(Cell, facing, anchor);
         }
 
         /// <summary>Validate placing slot <paramref name="index"/>'s trap at <paramref name="anchor"/> with what this machine knows.</summary>
@@ -228,11 +270,11 @@ namespace LastDescent.Traps
         // ---------- Server ----------
 
         [Rpc(SendTo.Server)]
-        private void PlaceRpc(int index, int x, int y)
+        private void PlaceRpc(int index, int x, int y, byte facing)
         {
             var def = GetTrap(index);
             var anchor = new Vector2Int(x, y);
-            var result = Validate(index, anchor);
+            var result = InReach(anchor, facing) ? Validate(index, anchor) : BuildResult.NotInReach;
             if (result == BuildResult.Ok && (!_wallet || !_wallet.TrySpend(Currency.Gold, def.Price))) result = BuildResult.NotEnoughScrap;
             else if (result == BuildResult.Ok && _weapons && !_weapons.ServerSpendEnergy(PlaceEnergyCost))
             {

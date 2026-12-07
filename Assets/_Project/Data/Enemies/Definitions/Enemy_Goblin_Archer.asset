@@ -17,7 +17,7 @@ MonoBehaviour:
   _visualPrefab: {fileID: 910000023, guid: 818023fbaef5463783ba2732febb42d4, type: 3}
   _animatorController: {fileID: 9100000, guid: 903971d67419587448fe72f5641a5f30, type: 2}
   _tiers: 14
-  _maxHealth: 35
+  _maxHealth: 26
   _moveSpeed: 2.3
   _acceleration: 25
   _knockbackResistance: 0
@@ -44,9 +44,9 @@ MonoBehaviour:
   _contactDamage: 0
   _contactInterval: 0.8
   _deathDuration: 0.8
-  _goldValue: 10
+  _goldValue: 13
   _goldPickup: {fileID: 3999227797261914590, guid: 170712b5a19e44d788c71289c4b1ca6a, type: 3}
-  _scrapValue: 6
+  _scrapValue: 8
   _dropTable:
   - Label: Energy orb (Attacker ammo)
     PickupPrefab: {fileID: 5981856862181406124, guid: 8c3add677b78f459cb25fbf9c39f2d27, type: 3}

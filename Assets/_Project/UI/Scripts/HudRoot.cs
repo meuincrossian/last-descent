@@ -11,6 +11,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 using static LastDescent.UI.HudLayout;
@@ -26,7 +27,9 @@ namespace LastDescent.UI
         [SerializeField] private Sprite reviveRing, warningVignette;
         private TMP_FontAsset _bitmapFont;
         [SerializeField] private InputActionAsset inputActions;
-        [SerializeField] private Sprite healthFrame, mapFrame, emptyPotion, goldIcon;
+        [SerializeField] private Sprite healthFrame, mapFrame, goldIcon;
+        [Tooltip("Kit \"item_potion_hp\" (40 x 40): the potion beside each HP row, dimmed once drunk.")]
+        [SerializeField, FormerlySerializedAs("emptyPotion")] private Sprite potionIcon;
         [SerializeField] private Sprite idleSlot, activeSlot, skillSlot;
         [SerializeField] private Sprite[] portraits, shards, emptyShards, shardEffects;
 
@@ -45,7 +48,7 @@ namespace LastDescent.UI
         private RunDirector _run;
         private RoundPhase _phase;
         private string _potionBinding;
-        private TextMeshProUGUI _gold, _prompt, _resourceText, _resourceValue, _objective, _warning, _notice;
+        private TextMeshProUGUI _gold, _prompt, _resourceText, _resourceValue, _objective, _notice;
         private Meter _energyMeter, _coreMeter;
         private string _resourceTitle;
         private float _resourceAmount, _resourceMax;
@@ -190,8 +193,8 @@ namespace LastDescent.UI
             Picture(_static, "Health Backdrop", TopLeft, 249, -104, 428, 138, Ink);
             Panel(_static, "Health Frame", TopLeft, 249, -104, 450, 160, healthFrame);
             var health = Box(_dynamic, "Player Health", TopLeft, 249, -104, 450, 160);
-            _localRow = new HudPlayerRow(health, font, portraits, emptyPotion, reviveRing, true);
-            _partnerRow = new HudPlayerRow(health, font, portraits, emptyPotion, reviveRing, false);
+            _localRow = new HudPlayerRow(health, font, portraits, potionIcon, reviveRing, true);
+            _partnerRow = new HudPlayerRow(health, font, portraits, potionIcon, reviveRing, false);
 
             Picture(_static, "Map Backdrop", TopRight, -219, -94, 372, 124, Ink);
             Picture(_static, "Inventory Backdrop", TopRight, -219, -199, 372, 50, Ink);
@@ -431,7 +434,6 @@ namespace LastDescent.UI
             if (current != RoundPhase.Round4Boss)
             {
                 _bossStarted = _bossFinished = false;
-                _activePylons = -1;
                 _bossDeathUntil = 0;
                 BindGuardian(null);
             }
@@ -448,8 +450,6 @@ namespace LastDescent.UI
                 _ => ""
             };
             if (banner.Length > 0) ShowBanner(banner);
-            if (current == RoundPhase.Trader)
-                _traderUntil = Time.unscaledTime + 4;
         }
 
         private void SetObjective(GuideStep step)
@@ -973,11 +973,12 @@ namespace LastDescent.UI
         private readonly Image _reviveMeter;
         private readonly Image _portrait;
         private readonly Image _potion;
+        private readonly TextMeshProUGUI _potionCount;
         private readonly Meter _meter;
         private readonly Meter _ghost;
         private readonly bool _isLocal;
         private readonly Sprite[] _portraits;
-        private readonly Sprite _emptyPotion;
+        private readonly Sprite _potionIcon;
         private PlayerAvatar _avatar;
         private Health _health;
         private PotionSlot _potions;
@@ -989,7 +990,7 @@ namespace LastDescent.UI
             Sprite potion, Sprite ring, bool isLocal)
         {
             _portraits = portraits;
-            _emptyPotion = potion;
+            _potionIcon = potion;
             _isLocal = isLocal;
             // UI kit "HP / Bản thân và đồng đội" (450x160 frame, offsets from its centre). The teammate row is
             // 62 px lower. Portrait and bar keep their size before and after the role split.
@@ -1006,8 +1007,12 @@ namespace LastDescent.UI
             _ghost = new Meter(parent, "Health Trail", Center, 3, y + (isLocal ? 20 : 22), 320, height, Color.white, true);
             _meter = new Meter(_ghost.Rect, "Health", Center, 0, 0, 320, height, Grey, true);
             _meter.Rect.GetComponent<Image>().color = Color.clear;
+            // Kit "Potion HP": 40 x 40 at the right end of the row, with the carried count in its lower-right corner.
             _potion = Picture(parent, "Potion", Center, 191, y + 30, 40, 40, Color.white);
             _potion.preserveAspect = true;
+            _potionCount = Label(parent, font, "Potion Count", Center, 203, y + 15, 24, 12, 10, TextAlignmentOptions.Right);
+            _potionCount.textWrappingMode = TextWrappingModes.NoWrap;
+            _potionCount.color = new Color32(241,234,242,255);
             _reviveMeter = Radial(parent, "Revive Progress", Center, -183.5f, y + 30.5f, 48, ring, Cyan);
             _revive = Label(parent, font, "Revive Percentage", Center, -183.5f, y + 30.5f, 64, 16, 9,
                 TextAlignmentOptions.Center);
@@ -1122,13 +1127,20 @@ namespace LastDescent.UI
             }, useUnscaledTime: true);
         }
 
+        // Reads the synced HasPotion (not the resolved definition, which can be null on a client without the id in its
+        // item database). Kit "State=Potion Used": the icon stays, at 35% opacity.
         private void PotionChanged(PotionDefinition potion)
         {
-            if (_potions && _potions.HasPotion) Stop(ref _potionTween);
-            _potion.sprite = potion && potion.Icon ? potion.Icon : _emptyPotion;
+            bool has = _potions && _potions.HasPotion;
+            if (has) Stop(ref _potionTween);
+            _potion.sprite = _potionIcon ? _potionIcon : potion ? potion.Icon : null;
             _potion.enabled = _avatar && _potion.sprite;
-            _potion.color = new Color(1, 1, 1, _potions && _potions.HasPotion ? 1 : .3f);
+            _potion.color = new Color(1, 1, 1, has ? 1 : UsedPotionAlpha);
+            _potionCount.enabled = _potion.enabled;
+            _potionCount.text = has ? "1" : "0";
         }
+
+        private const float UsedPotionAlpha = .35f;
 
         private void PotionDrank(float healed)
         {
@@ -1136,7 +1148,7 @@ namespace LastDescent.UI
             _potionTween = Tween.Custom(0f, 1f, .36f, value =>
             {
                 float flash = 1 - Mathf.Abs(Mathf.Repeat(value * 2, 1) * 2 - 1);
-                _potion.color = new Color(1, 1, 1, Mathf.Lerp(.3f, 1, flash));
+                _potion.color = new Color(1, 1, 1, Mathf.Lerp(UsedPotionAlpha, 1, flash));
             }, Ease.Linear, useUnscaledTime: true);
         }
 

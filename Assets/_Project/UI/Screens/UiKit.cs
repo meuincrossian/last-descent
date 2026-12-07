@@ -2,6 +2,7 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -69,10 +70,71 @@ namespace LastDescent.UI
             es.transform.SetParent(owner, false);
         }
 
-        /// <summary>Give keyboard/gamepad focus to <paramref name="target"/>.</summary>
+        // Where keyboard/gamepad navigation starts on the current screen, and the frame UpdateNavigation last ran.
+        private static Selectable _entry;
+        private static int _navFrame = -1;
+
+        /// <summary>
+        /// True while the player drives the UI with keyboard/gamepad navigation; any mouse movement or click clears it.
+        /// <see cref="PixelButton"/> shows its Focus look (gold corner brackets) only while this is true.
+        /// </summary>
+        public static bool Navigating { get; private set; }
+
+        /// <summary>
+        /// Make <paramref name="target"/> the screen's keyboard/gamepad entry point. It is selected now only while the
+        /// player is <see cref="Navigating"/>; otherwise nothing is selected until the first navigation input
+        /// (see <see cref="UpdateNavigation"/>), so mouse users never see a default focus.
+        /// </summary>
         public static void Focus(Component target)
         {
-            if (target && EventSystem.current) EventSystem.current.SetSelectedGameObject(target.gameObject);
+            var es = EventSystem.current;
+            if (!target || !es) return;
+            _entry = target.GetComponent<Selectable>();
+            es.SetSelectedGameObject(Navigating ? target.gameObject : null);
+        }
+
+        /// <summary>
+        /// Switch between pointer and keyboard/gamepad navigation. Call from LateUpdate (after the EventSystem has
+        /// processed input) of every screen owner; runs once per frame however many owners call it.
+        /// </summary>
+        public static void UpdateNavigation()
+        {
+            if (_navFrame == Time.frameCount) return;
+            _navFrame = Time.frameCount;
+            var es = EventSystem.current;
+            if (!es) return;
+            var selected = es.currentSelectedGameObject;
+
+            var mouse = Mouse.current;
+            if (mouse != null && (mouse.delta.ReadValue() != Vector2.zero || mouse.leftButton.wasPressedThisFrame))
+            {
+                SetNavigating(false);
+                // A clicked (or keyboard-selected) kit button gives up the selection: no focus look, and Submit can't
+                // re-trigger it unseen. Navigation resumes from it. Input fields keep their selection for typing.
+                if (selected && selected.TryGetComponent(out PixelButton button))
+                {
+                    _entry = button;
+                    es.SetSelectedGameObject(null);
+                }
+                return;
+            }
+
+            var move = (es.currentInputModule as InputSystemUIInputModule)?.move?.action;
+            if (move == null || !move.WasPressedThisFrame()) return;
+            bool hasSelection = selected && selected.activeInHierarchy;
+            bool canEnter = _entry && _entry.IsActive() && _entry.IsInteractable();
+            if (!hasSelection && !canEnter) return; // no UI to navigate (e.g. WASD during play)
+            SetNavigating(true);
+            if (!hasSelection) es.SetSelectedGameObject(_entry.gameObject);
+        }
+
+        private static void SetNavigating(bool value)
+        {
+            if (Navigating == value) return;
+            Navigating = value;
+            // Only the selected button can show Focus; redraw it for the new mode.
+            var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected && selected.TryGetComponent(out PixelButton button)) button.Apply();
         }
 
         /// <summary>Full-bleed layer (stretches over the whole parent), optionally filled with <paramref name="fill"/>.</summary>

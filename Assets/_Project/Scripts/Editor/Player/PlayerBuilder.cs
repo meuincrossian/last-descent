@@ -130,7 +130,7 @@ namespace LastDescent.EditorTools
             BuildPickup<EnergyPickup>("EnergyPickup", s.Energy, 0.25f, p => Set(p, "_amount", 15));
             BuildPickup<HealPickup>("HealPickup", s.Heart, 0.3f, p => Set(p, "_healFraction", 0.15f));
 
-            BuildPlayer(movement, db, sword, dagger, potion, bomb, weaponPickup);
+            BuildPlayer(movement, db, sword, dagger, pistol, potion, bomb, weaponPickup);
 
             AssetDatabase.SaveAssets();
             foreach (var path in NetworkPrefabPaths) StampNetworkObjectHash(path);
@@ -307,7 +307,7 @@ namespace LastDescent.EditorTools
         }
 
         private static void BuildPlayer(PlayerMovementSettings movement, ItemDatabase db, WeaponDefinition sword,
-            WeaponDefinition dagger, PotionDefinition potion, GrenadeDefinition bomb, WeaponPickup weaponPickup)
+            WeaponDefinition dagger, WeaponDefinition pistol, PotionDefinition potion, GrenadeDefinition bomb, WeaponPickup weaponPickup)
         {
             var go = new GameObject("Player") { layer = Layers.Index(Layers.Player), tag = "Player" };
             go.AddComponent<NetworkObject>();
@@ -387,9 +387,23 @@ namespace LastDescent.EditorTools
             Set(visuals, "_attackerSword", AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AttackerController));
             Set(visuals, "_attackerBlaster", AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(BlasterController));
             Set(visuals, "_defender", AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(DefenderController));
+            // Weapons the pack sheets draw themselves; every other weapon is shown by HeldWeaponVisual.
+            SetArray(visuals, "_swordSheetWeapons", sword);
+            SetArray(visuals, "_blasterSheetWeapons", pistol);
+            SetArray(visuals, "_defenderSheetWeapons", dagger);
+
+            // Held weapon: hand pivot on the root (unscaled) with the icon renderer as its child.
+            var hand = new GameObject("HeldWeapon");
+            hand.transform.SetParent(go.transform, false);
+            var handSprite = new GameObject("Sprite");
+            handSprite.transform.SetParent(hand.transform, false);
+            var held = hand.AddComponent<HeldWeaponVisual>();
+            Set(held, "_sprite", handSprite.AddComponent<SpriteRenderer>());
+            Set(held, "_visuals", visuals);
 
             var anim = go.AddComponent<PlayerAnimator>();
             Set(anim, "_visuals", visuals);
+            Set(anim, "_held", held);
 
             Save(go, PlayerPrefabPath);
         }

@@ -49,9 +49,9 @@ namespace LastDescent.Flow
         // Server-only progress
         private readonly HashSet<IEnemySpawner> _subscribed = new();
         private IPlayerAvatar _attacker, _defender;
-        private bool _busy, _room3Cleared, _corridor3Started, _corridor3Defended, _corridor3Draining, _room4Cleared;
+        private bool _busy, _room3Cleared, _corridor2Defended, _corridor3Opened, _corridor3Started, _corridor3Defended, _room4Cleared;
         private bool _bossGateOpen, _resonating, _vestibuleHintShown, _bossDefeated, _openingSkipped;
-        private float _phaseTime, _bossGatherStart = -1f;
+        private float _corridor3OpenedAt, _bossGatherStart = -1f;
 
         /// <summary>The live director, or null.</summary>
         public static RunDirector Instance => s_instance;
@@ -140,7 +140,6 @@ namespace LastDescent.Flow
                 return;
             }
             _phase.Value = next;
-            _phaseTime = 0f;
             switch (next)
             {
                 case RoundPhase.Round1Easy: EnterRound1(); break;
@@ -160,8 +159,7 @@ namespace LastDescent.Flow
         {
             // Paused while a teammate reconnects (PlayerSpawner): no phase can advance on a missing player.
             if (!IsServer || !IsSpawned || !_map || GameTime.IsPaused) return;
-            _phaseTime += Time.deltaTime;
-            if (_corridor3Draining) TickDrain();
+            TickCorridor3Start();
             if (_busy) return;
 
             switch (_phase.Value)
@@ -175,7 +173,6 @@ namespace LastDescent.Flow
                 case RoundPhase.Round2Medium:
                     if (_room3Cleared && _attacker != null && InRoom(_attacker, HardRoom)) SetPhase(RoundPhase.Round3Hard);
                     break;
-                case RoundPhase.Round3Hard: TickRound3(); break;
                 case RoundPhase.Reunion:
                     if (AnyIn(p => _map.IsInRoom(TraderRoom, Pos(p)))) SetPhase(RoundPhase.Trader);
                     break;
@@ -306,7 +303,7 @@ namespace LastDescent.Flow
         private void EnterRound2()
         {
             BeginPillar(MediumRoom, SpawnerMode.RoomEncounter, null);
-            if (_defender == null) { _guideStep.Value = GuideStep.None; return; }
+            if (_defender == null) { _corridor2Defended = true; _guideStep.Value = GuideStep.None; return; }
             var core = SealCore.ForCorridor(2);
             if (core) core.ServerSetActive(true);
             _activeCorridor.Value = 2;
@@ -315,14 +312,12 @@ namespace LastDescent.Flow
             _guideStep.Value = GuideStep.DefendCorridor2;
         }
 
+        // The Attacker's win does not cut the Defender's corridor-2 defense short: it runs its full count
+        // (Corridor2Defended). Playtest 3: stopping it here made the Defender's wave count depend on the Attacker's speed.
         private void Room3Won()
         {
             _roundsCleared.Value = 2;
             _room3Cleared = true;
-            StopPillar(EasyRoom, true);
-            var core = SealCore.ForCorridor(2);
-            if (core) core.ServerSetActive(false);
-            _activeCorridor.Value = 0;
             SetDoor(_map.Door(3, Exit), false);
             SetDoor(_map.Door(3, Entrance), false);
             _guideStep.Value = GuideStep.AttackerToRoom4;
@@ -336,42 +331,59 @@ namespace LastDescent.Flow
             SetDoor(_map.Door(3, Entrance), true);
             BeginPillar(HardRoom, SpawnerMode.RoomEncounter, null);
             if (_defender == null) { _corridor3Defended = true; _guideStep.Value = GuideStep.None; return; }
+            if (_corridor2Defended) OpenCorridor3(); // else when the corridor-2 defense ends (Corridor2Defended)
+        }
+
+        private void Corridor2Defended()
+        {
+            if (_corridor2Defended) return;
+            _corridor2Defended = true;
+            var core = SealCore.ForCorridor(2);
+            if (core) core.ServerSetActive(false);
+            if (_activeCorridor.Value == 2) _activeCorridor.Value = 0;
+            if (_phase.Value >= RoundPhase.Round3Hard && _defender != null) OpenCorridor3();
+        }
+
+        // The Defender moves on to corridor 3 once Round 3 has begun AND their corridor-2 defense is over.
+        private void OpenCorridor3()
+        {
+            if (_corridor3Opened) return;
+            _corridor3Opened = true;
+            _corridor3OpenedAt = Time.time;
             SetDoor(_map.Door(2, Entrance), false); // the Defender's way to corridor 3
             var core = SealCore.ForCorridor(3);
             if (core) core.ServerSetActive(true);
             _activeCorridor.Value = 3;
-            _guideStep.Value = GuideStep.DefendCorridor3;
+            if (_phase.Value == RoundPhase.Round3Hard) _guideStep.Value = GuideStep.DefendCorridor3;
             NotifyRpc("Engineer: move to the next corridor and guard its Seal Core.", 3f);
         }
 
-        private void TickRound3()
+        // Corridor-3 pressure starts when the Defender reaches its build zone (or after the relocate timeout), in any
+        // phase: it no longer depends on the Attacker still being in Round 3.
+        private void TickCorridor3Start()
         {
-            if (_corridor3Started || _corridor3Defended || _defender == null) return;
+            if (!_corridor3Opened || _corridor3Started || _corridor3Defended || _defender == null) return;
+            if (PhaseTable.IsTerminal(_phase.Value)) return;
             var zone = BuildZone.ForCorridor(3);
             bool arrived = zone && zone.Contains(Pos(_defender));
-            if (!arrived && _phaseTime < Tune(t => t.DefenderRelocateTimeout, 25f)) return;
+            if (!arrived && Time.time - _corridor3OpenedAt < Tune(t => t.DefenderRelocateTimeout, 25f)) return;
             _corridor3Started = true;
             var core = SealCore.ForCorridor(3);
             BeginPillar(MediumRoom, SpawnerMode.CorridorPressure, core ? core.transform : null);
             PausePillar(MediumRoom);
         }
 
+        // Shard II: only when the corridor-3 pressure has spawned its full count and all of it is dead (PressureDone),
+        // never as a side effect of the Attacker clearing room 4 (playtest 3, GP-01).
         private void Corridor3Defended()
         {
             if (_corridor3Defended) return;
             _corridor3Defended = true;
-            _corridor3Draining = false;
             var core = SealCore.ForCorridor(3);
             if (core) core.ServerSetActive(false);
             if (_activeCorridor.Value == 3) _activeCorridor.Value = 0;
             Vector2 at = core ? (Vector2)core.transform.position : _map.PillarPosition(MediumRoom);
             _shards.ServerReveal(ShardRules.Arcane, at);
-        }
-
-        private void TickDrain()
-        {
-            var pillar = SpawnerRegistry.ForRoom(MediumRoom);
-            if (pillar == null || pillar.AliveCount == 0 || _phase.Value >= RoundPhase.Trader) Corridor3Defended();
         }
 
         private IEnumerator Room4Won()
@@ -381,10 +393,7 @@ namespace LastDescent.Flow
             _room4Cleared = true;
             _shards.ServerReveal(ShardRules.Crimson, _map.PillarPosition(HardRoom));
             if (!_corridor3Defended)
-            {
-                if (_corridor3Started) { StopPillar(MediumRoom, false); _corridor3Draining = true; }
-                else Corridor3Defended();
-            }
+                NotifyRpc("Engineer: hold the Seal Core. Shard II appears when the last monster falls.", 4f);
             yield return new WaitForSeconds(Tune(t => t.ShardGlowSeconds, 1f) + ShardPickupVisual.FlySeconds + 0.4f);
             _busy = false;
             SetPhase(RoundPhase.Reunion);
@@ -507,13 +516,16 @@ namespace LastDescent.Flow
             SetPhase(RoundPhase.Defeat);
         }
 
-        private void OnCoreDestroyed(SealCore core) => ServerDefeat("The Seal Core has shattered!");
+        private void OnCoreDestroyed(SealCore core)
+        {
+            Debug.Log($"[Flow] Defeat trigger: Seal Core of corridor {core.CorridorId} reached 0 HP (phase {_phase.Value}).", this);
+            ServerDefeat("The Seal Core has shattered!");
+        }
 
         private void EnterDefeat()
         {
             StopAllCoroutines();
             _busy = true;
-            _corridor3Draining = false;
             BossEncounter.Cancel();
             foreach (var s in SpawnerRegistry.All) s.ServerStop(true);
             foreach (var p in PlayerRegistry.All) p.ServerSetControlEnabled(false);
@@ -581,8 +593,6 @@ namespace LastDescent.Flow
 
         private void PausePillar(int roomId) => SpawnerRegistry.ForRoom(roomId)?.ServerPause(Tune(t => t.PillarRestSeconds, 6f));
 
-        private void StopPillar(int roomId, bool killAlive) => SpawnerRegistry.ForRoom(roomId)?.ServerStop(killAlive);
-
         private void OnEncounterCleared(IEnemySpawner s) => RoomCleared(s.RoomId);
         private void OnPressureCleared(IEnemySpawner s) => PressureDone(s.RoomId);
 
@@ -596,7 +606,9 @@ namespace LastDescent.Flow
 
         private void PressureDone(int roomId)
         {
-            if (roomId == MediumRoom && _corridor3Started && !PhaseTable.IsTerminal(_phase.Value)) Corridor3Defended();
+            if (PhaseTable.IsTerminal(_phase.Value)) return;
+            if (roomId == EasyRoom && _phase.Value >= RoundPhase.Round2Medium) Corridor2Defended();
+            else if (roomId == MediumRoom && _corridor3Started) Corridor3Defended();
         }
 
         // ───────────────────────────── gates & zones

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LastDescent.Boss;
+using LastDescent.CameraSystem;
 using LastDescent.Core;
 using PrimeTween;
 using TMPro;
@@ -11,17 +12,24 @@ namespace LastDescent.UI
 {
     public sealed partial class HudRoot
     {
+        // UI kit "LD/Banner/Alert" variants, highest priority first ("11 MÁU THẤP KHI BOSS BÁO ĐÒN": the boss alert
+        // wins over low HP, and WARNING! comes back once the windup ends).
+        private enum Alert { None, BossIncoming, LowHealth, Upgrade }
+
+        private static readonly Color AlertOrange = new Color32(255,138,61,255);
+        private static readonly Color AlertRed = new Color32(250,55,64,255);
+        private static readonly Color BossFill = new Color32(102,20,20,255);
+        private static readonly Color LowHealthTint = new Color32(117,27,45,102);
+
         private readonly Queue<int> _pendingShards = new();
-        private Image _warningBorder;
-        private RectTransform _warningPanel, _traderPanel;
-        private TextMeshProUGUI _warningTitle;
-        private readonly Meter[] _armorSegments = new Meter[4];
+        private Image _warningBorder, _bossTint;
+        private TextMeshProUGUI _alertTitle, _alertMessage;
+        private Alert _alert;
         private Tween _roundTween, _roleTween, _shardFlight;
-        private bool _bossStarted, _bossFinished, _visibleTelegraph;
-        private int _activePylons = -1;
-        private float _armorFraction, _nextTelegraphCheck, _traderUntil, _bossDeathUntil;
+        private bool _bossStarted, _bossFinished;
+        private float _bossDeathUntil;
         private CanvasGroup _round, _role, _shardPopup;
-        private TextMeshProUGUI _roundLabel, _roundDifficulty, _roleLabel, _roleDetail, _bossText;
+        private TextMeshProUGUI _roundLabel, _roundDifficulty, _roleLabel, _roleDetail, _bossTitle, _bossText;
         private Image _roleTop, _roleBottom, _shardImage, _shardShade;
         private RectTransform _menu;
         private TextMeshProUGUI _menuTitle;
@@ -36,32 +44,37 @@ namespace LastDescent.UI
             _warningBorder.rectTransform.anchorMin = Vector2.zero;
             _warningBorder.rectTransform.anchorMax = Vector2.one;
             _warningBorder.enabled = false;
+            // Kit "08 BOSS CHUẨN BỊ TẤN CÔNG": light purple (#422464) fading down from the top edge, 245 px tall.
+            _bossTint = Picture(_popups, "Boss Windup Tint", Top, 0, -122.5f, 0, 245, Color.white, TopGradient());
+            StretchWidth(_bossTint.rectTransform);
+            _bossTint.enabled = false;
 
-            _bossHealth = new Meter(_dynamic, "Boss Health", Top, 0, -69, 510, 14, Red);
-            float segmentWidth = 510f / _armorSegments.Length;
-            for (int i = 0; i < _armorSegments.Length; i++)
-            {
-                float x = (i + .5f) * segmentWidth - 255;
-                _armorSegments[i] = new Meter(_bossHealth.Rect, $"Armor {i + 1}", Center,
-                    x, 0, segmentWidth - 3, 6, new Color(.75f, .88f, 1));
-                _armorSegments[i].Rect.GetComponent<Image>().color = new Color(.05f, .10f, .16f, .75f);
-            }
-            _bossText = Text(_dynamic, "Boss Value", Top, 0, -52, 550, 18, 11);
+            // Kit "LD/Bar/BossHP HUD" (600 x 48 at y 152 of the 1080 HUD): gold title, 600 x 24 rounded meter
+            // filled #661414, value centred inside the meter.
+            _bossTitle = Text(_dynamic, "Boss Title", Top, 0, -158.5f, 600, 13, 13);
+            _bossTitle.color = Gold;
+            _bossTitle.text = "BOSS HEALTH";
+            _bossHealth = new Meter(_dynamic, "Boss Health", Top, 0, -188, 600, 24, BossFill, true);
+            _bossText = Text(_dynamic, "Boss Value", Top, 0, -188, 600, 12, 8);
+            _bossText.color = Gold;
 
-            _warningPanel = PopupPanel("Warning", -137, 74);
-            _warningTitle = Text(_warningPanel, "Title", Center, 0, 21, 850, 24, 18);
-            _warning = Text(_warningPanel, "Message", Center, 0, -12, 860, 42, 15);
-            _traderPanel = PopupPanel("Trader Warning", -137, 74);
-            Text(_traderPanel, "Title", Center, 0, 21, 850, 24, 18).text = "ATTENTION!";
-            Text(_traderPanel, "Message", Center, 0, -12, 860, 42, 15).text =
-                "QUICKLY UPGRADE YOUR WEAPONS TO PREPARE FOR THE FINAL ASSAULT";
+            // Kit "LD/Banner/Alert" (1024 x 112 at y 26, text only): title at y 40, message below it.
+            _alertTitle = Text(_popups, "Alert Title", Top, 0, -49, 600, 18, 18);
+            _alertTitle.color = Gold;
+            _alertMessage = Text(_popups, "Alert Message", Top, 0, -109, 860, 54, 15);
+            _alertTitle.enabled = _alertMessage.enabled = false;
             _notice = Text(_popups, "Notification", Top, 0, -308, 870, 70, 13);
             _notice.color = Gold;
 
-            _round = Group(PopupPanel("Round Banner", -229, 66).GetComponent<Image>());
-            _roundLabel = Text(_round.transform, "Round", Center, 0, 13, 850, 24, 15);
+            // Kit Phase 04 "ROUND n / difficulty": plain text, top centre at y 27 and y 52, shown at round start.
+            var round = Box(_popups, "Round Banner", Top, 0, -46.5f, 1920, 39);
+            _round = round.gameObject.AddComponent<CanvasGroup>();
+            _round.blocksRaycasts = false;
+            round.gameObject.SetActive(false);
+            _roundLabel = Text(round, "Round", Center, 0, 12, 1920, 15, 15);
             _roundLabel.color = Gold;
-            _roundDifficulty = Text(_round.transform, "Difficulty", Center, 0, -13, 850, 22, 13);
+            _roundDifficulty = Text(round, "Difficulty", Center, 0, -12, 1920, 13, 13);
+            _roundDifficulty.color = new Color32(242,237,245,255);
 
             var rolePanel = Panel(_popups, "Role Banner", Center, 0, 0, 0, 148);
             rolePanel.color = new Color(0, 0, 0, .8f);
@@ -99,11 +112,19 @@ namespace LastDescent.UI
             ResetPopups();
         }
 
-        private RectTransform PopupPanel(string name, float y, float height)
+        // Vertical gradient of the kit's purple tint (stops 0 / .36 / 1 from the top edge).
+        private static Sprite TopGradient()
         {
-            var image = Panel(_popups, name, Top, 0, y, 900, height);
-            image.color = new Color(0, 0, 0, .6f);
-            return image.rectTransform;
+            const int height = 64;
+            Color top = new(.349f, .204f, .533f, .25f), mid = new(.259f, .141f, .392f, .17f), end = new(.259f, .141f, .392f, 0);
+            var texture = new Texture2D(1, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < height; y++)
+            {
+                float t = 1 - (y + .5f) / height; // 0 at the top edge
+                texture.SetPixel(0, y, t < .36f ? Color.Lerp(top, mid, t / .36f) : Color.Lerp(mid, end, (t - .36f) / .64f));
+            }
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, 1, height), new Vector2(.5f, .5f), 100);
         }
 
         private static void StretchWidth(RectTransform rect)
@@ -140,20 +161,20 @@ namespace LastDescent.UI
             HudPlayerRow.Stop(ref _roundTween);
             HudPlayerRow.Stop(ref _roleTween);
             HudPlayerRow.Stop(ref _shardFlight);
-            _traderUntil = 0;
             _warningBorder.enabled = false;
-            _warningPanel.gameObject.SetActive(false);
-            _traderPanel.gameObject.SetActive(false);
+            _bossTint.enabled = false;
+            ShowAlert(Alert.None);
             SetBossVisible(false);
             _pendingShards.Clear();
             _animatedShard = -1;
             _round.gameObject.SetActive(false);
+            _objective.alpha = 1;
             _role.gameObject.SetActive(false);
             _shardPopup.gameObject.SetActive(false);
             _shardShade.enabled = false;
             _menu.gameObject.SetActive(false);
             _noticeUntil = 0;
-            _notice.text = _warning.text = "";
+            _notice.text = "";
         }
 
         private void ShowBanner(string message)
@@ -163,14 +184,15 @@ namespace LastDescent.UI
             _roundLabel.text = message.Substring(0, lineBreak);
             _roundDifficulty.text = message.Substring(lineBreak + 1);
             _round.alpha = 0;
-            var rect = (RectTransform)_round.transform;
-            rect.anchoredPosition = new Vector2(0, -195);
             _round.gameObject.SetActive(true);
+            // The banner takes the objective line's place at the top centre while it is shown.
             _roundTween = Tween.Custom(0f, 3.15f, 3.15f, age =>
             {
                 _round.alpha = Fade(age, .3f, 2.8f, .35f);
-                rect.anchoredPosition = new Vector2(0, Mathf.Lerp(-195, -229, Mathf.Clamp01(age / .3f)));
-                if (age >= 3.15f) _round.gameObject.SetActive(false);
+                _objective.alpha = 1 - _round.alpha;
+                if (age < 3.15f) return;
+                _round.gameObject.SetActive(false);
+                _objective.alpha = 1;
             }, Ease.Linear, useUnscaledTime: true);
         }
 
@@ -282,14 +304,12 @@ namespace LastDescent.UI
                 BossEncounter.Started += BossStarted;
                 BossEncounter.DeathStarted += BossDeathStarted;
                 BossEncounter.Defeated += BossDefeated;
-                GameEvents.BossArmorChanged += ArmorChanged;
             }
             else
             {
                 BossEncounter.Started -= BossStarted;
                 BossEncounter.DeathStarted -= BossDeathStarted;
                 BossEncounter.Defeated -= BossDefeated;
-                GameEvents.BossArmorChanged -= ArmorChanged;
                 BindGuardian(null);
             }
         }
@@ -319,41 +339,27 @@ namespace LastDescent.UI
             if (ReferenceEquals(_guardian, guardian)) return;
             if (_guardian && _guardian.Health) _guardian.Health.Changed -= BossHealthChanged;
             _guardian = guardian;
-            if (!_guardian) return;
-            _armorFraction = _guardian.ArmorFraction;
-            if (_guardian.IsServer) _activePylons = _guardian.ActivePylonCount;
-            RefreshArmor();
-            if (!_guardian.Health) return;
+            if (!_guardian || !_guardian.Health) return;
             _guardian.Health.Changed += BossHealthChanged;
             BossHealthChanged(_guardian.Health.Current, _guardian.Health.Max);
         }
 
+        // Synced HP of the Guardian (max = BossDefinition.MaxHealth, set by the server at spawn). Current rounds up so a
+        // living boss never reads 0.
         private void BossHealthChanged(float current, float max)
         {
             _bossHealth.Set(max > 0 ? current / max : 0);
-            _bossText.text = $"BOSS HEALTH  {current:0}/{max:0}";
-        }
-
-        private void ArmorChanged(float fraction, int pylons)
-        {
-            _armorFraction = fraction;
-            _activePylons = pylons;
-            RefreshArmor();
-        }
-
-        private void RefreshArmor()
-        {
-            for (int i = 0; i < _armorSegments.Length; i++)
-                _armorSegments[i].Set(_activePylons >= 0 && i >= _activePylons ? 0 :
-                    _armorFraction * _armorSegments.Length - i);
+            _bossText.text = $"{Mathf.CeilToInt(Mathf.Max(0, current))}/{Mathf.RoundToInt(max)}";
         }
 
         private void SetBossVisible(bool visible)
         {
             _bossHealth.Rect.gameObject.SetActive(visible);
-            _bossText.enabled = visible;
+            _bossTitle.enabled = _bossText.enabled = visible;
         }
 
+        // Every machine, from synced state only: phase (RunDirector), Guardian.IsWindingUp (windup RPC), local HP and
+        // the local player's position.
         private void UpdateBossAndWarning()
         {
             bool bossVisible = _phase == RoundPhase.Round4Boss && _guardian && _guardian.IsSpawned &&
@@ -361,28 +367,53 @@ namespace LastDescent.UI
             bool inBossFight = bossVisible && _guardian.Health.IsAlive;
             SetBossVisible(bossVisible && _bossStarted && (inBossFight || Time.time < _bossDeathUntil));
 
-            if (!inBossFight) _visibleTelegraph = false;
-            else if (!_guardian.IsServer && Time.unscaledTime >= _nextTelegraphCheck)
-            {
-                _nextTelegraphCheck = Time.unscaledTime + .075f;
-                _visibleTelegraph = FindAnyObjectByType<Telegraph>();
-            }
-
-            bool windup = inBossFight && (_guardian.IsServer ? _guardian.AttackState == AttackState.Windup : _visibleTelegraph);
+            bool windup = inBossFight && _guardian.IsWindingUp;
             bool low = _lowHealth;
-            _warningPanel.gameObject.SetActive(windup || low);
-            bool showTrader = !windup && !low && Time.unscaledTime < _traderUntil;
-            _traderPanel.gameObject.SetActive(showTrader);
-            _warningBorder.enabled = (windup || low) && warningVignette;
-            if (!windup && !low) return;
+            _bossTint.enabled = windup;
+            _warningBorder.enabled = low && warningVignette;
+            if (_warningBorder.color != LowHealthTint) _warningBorder.color = LowHealthTint;
+            ShowAlert(windup ? Alert.BossIncoming : low ? Alert.LowHealth : InTraderRoom() ? Alert.Upgrade : Alert.None);
+        }
 
-            string text = windup ? "THE BOSS IS PREPARING TO STRIKE \u2014 BE CAREFUL" :
-                _potionBinding.Length > 0 ? $"YOUR HEALTH IS BELOW 10% \u2014 PRESS [{_potionBinding}] TO USE A RECOVERY POTION QUICKLY!" :
-                    "YOUR HEALTH IS BELOW 10%";
-            _warningTitle.text = windup ? "ATTENTION!" : "WARNING!";
-            if (_warning.text != text) _warning.text = text;
-            var color = windup ? new Color(.64f, .27f, .91f, .35f) : new Color(.56f, .04f, .08f, .3f);
-            if (_warningBorder.color != color) _warningBorder.color = color;
+        // Kit "07 TRADER ROOM": after Round 3, the upgrade reminder stays up while this player is in the trader room.
+        private bool InTraderRoom()
+        {
+            if (!_local || _phase is not (RoundPhase.Reunion or RoundPhase.Trader or RoundPhase.BossVestibule)) return false;
+            foreach (var zone in ConfinerZone.All)
+                if (zone && zone.ZoneId == TraderZone && zone.Contains(_local.transform.position)) return true;
+            return false;
+        }
+
+        private const string TraderZone = "Room5";
+
+        private void ShowAlert(Alert alert)
+        {
+            if (_alert == alert) return;
+            _alert = alert;
+            _alertTitle.enabled = _alertMessage.enabled = alert != Alert.None;
+            var message = _alertMessage.rectTransform;
+            switch (alert)
+            {
+                case Alert.BossIncoming:
+                    _alertTitle.text = "ATTENTION!";
+                    _alertMessage.text = "THE BOSS IS PREPARING TO\nSTRIKE\u2014BE CAREFUL!";
+                    _alertMessage.color = AlertOrange;
+                    message.anchoredPosition = new Vector2(0, -109);
+                    break;
+                case Alert.LowHealth:
+                    _alertTitle.text = "WARNING!";
+                    _alertMessage.text = _potionBinding.Length > 0
+                        ? $"HEALTH BELOW 10%  /  PRESS {_potionBinding} TO HEAL" : "HEALTH BELOW 10%";
+                    _alertMessage.color = AlertRed;
+                    message.anchoredPosition = new Vector2(0, -95.5f);
+                    break;
+                case Alert.Upgrade:
+                    _alertTitle.text = "ATTENTION!";
+                    _alertMessage.text = "QUICKLY UPGRADE YOUR WEAPONS TO\nPREPARE FOR THE FINAL ASSAULT";
+                    _alertMessage.color = AlertOrange;
+                    message.anchoredPosition = new Vector2(0, -109);
+                    break;
+            }
         }
     }
 }

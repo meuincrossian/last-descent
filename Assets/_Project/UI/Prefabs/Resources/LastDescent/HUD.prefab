@@ -56,7 +56,7 @@ MonoBehaviour:
   inputActions: {fileID: -944628639613478452, guid: 7bbc5f701a33b4d60b6aeb072663c41e, type: 3}
   healthFrame: {fileID: 4601377509044463929, guid: ed08f652b64e9574c9d54b610be571fe, type: 3}
   mapFrame: {fileID: 630945194741855213, guid: 25266f197f601554393d6c19c78264ba, type: 3}
-  emptyPotion: {fileID: 21300000, guid: 8c40d83a1b9b5468281431e30553075f, type: 3}
+  potionIcon: {fileID: 21300000, guid: 757e4929f9f84de3b32de8a0248671d0, type: 3}
   goldIcon: {fileID: 21300000, guid: 3ea18b4ba1fba481e85e10e3514bbe00, type: 3}
   idleSlot: {fileID: 4694888639889713612, guid: 1db07edbc42b2d146bdda237aeff2797, type: 3}
   activeSlot: {fileID: 5108295879174209211, guid: d94d312a5754b8d4d817f8489a527668, type: 3}

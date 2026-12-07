@@ -138,12 +138,20 @@ namespace LastDescent.Net
         private void OnClientDisconnected(ulong clientId)
         {
             if (clientId == NetworkManager.ServerClientId || NetworkManager.ShutdownInProgress) return;
-            _byClient.TryGetValue(clientId, out var avatarObject);
+            bool hadAvatar = _byClient.TryGetValue(clientId, out var avatarObject);
             _byClient.Remove(clientId);
             var avatar = avatarObject ? avatarObject.GetComponent<PlayerAvatar>() : null;
             if (avatarObject) StartCoroutine(DespawnNextFrame(avatarObject));
 
             if (_runEnded || WaitingForPartner || SessionService.CurrentMode == NetMode.Solo) return;
+            // Only the loss of the last remote player pauses the run. A connection that never got an avatar (failed or
+            // extra join) or a stale duplicate (the partner already reconnected on a new connection before the old one
+            // timed out) used to start the countdown with the partner still in the game, ending in a false defeat.
+            if (!hadAvatar || HasRemotePlayer())
+            {
+                Debug.Log($"[LD] Client {clientId} left (had avatar: {hadAvatar}, another remote player still in: {HasRemotePlayer()}); not the partner's last connection, no reconnect wait.", this);
+                return;
+            }
             if (_phase == RoundPhase.Lobby)
             {
                 // Still in the lobby: just free the slot so someone can join again.
@@ -157,6 +165,13 @@ namespace LastDescent.Net
             WaitingForPartner = true;
             SetPaused(true, avatar);
             GameEvents.RaiseNotify("Your teammate disconnected. Waiting for them to reconnect...", 4f);
+        }
+
+        private bool HasRemotePlayer()
+        {
+            foreach (var kv in _byClient)
+                if (kv.Key != NetworkManager.ServerClientId && kv.Value && kv.Value.IsSpawned) return true;
+            return false;
         }
 
         // NGO may still touch the dropped player object during this frame's disconnect handling.
@@ -193,6 +208,7 @@ namespace LastDescent.Net
             WaitingForPartner = false;
             ReconnectSecondsLeft = 0;
             _runEnded = true;
+            Debug.Log($"[LD] Defeat trigger: partner did not reconnect within {_reconnectSeconds}s (phase {_phase}).", this);
             GameEvents.RaiseNotify("Your teammate did not reconnect. The run is over.", 5f);
             PartnerLost?.Invoke();
             GameEvents.RaiseRunEnded(false);

@@ -102,6 +102,8 @@ namespace LastDescent.Tests.PlayMode
             // Round 3: defender to corridor 3, attacker clears room 4 → shard III, reunion.
             bot.ServerTeleport(new Vector2(101f, 33.5f));
             yield return ClearUntil(() => run.Phase >= RoundPhase.Reunion, 90f, "Round 3 did not finish");
+            // Shard II only once the Defender's corridor defenses ran their full count, whoever finishes first.
+            yield return ClearUntil(() => run.Shards.Has(ShardRules.Arcane), 180f, "Corridor 3 defense never finished (no Shard II)");
 
             TeleportAll(new Vector2(144.5f, 33.5f));
             yield return WaitUntil(() => run.Phase >= RoundPhase.Trader, 10f, "Trader not reached");
