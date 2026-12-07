@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Enemy_Slime
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemyDefinition
   _displayName: Slime
+  _attackFx: acid-splash
+  _deathFx: acid-splash
   _prefab: {fileID: 6038416254256130723, guid: 62dcbe6ec44504679ae8bee71c67c6d4, type: 3}
   _visualPrefab: {fileID: 910000023, guid: 56b3e4f536f64c93ada9b7bf73feb184, type: 3}
   _animatorController: {fileID: 9100000, guid: a5034259923196e44b608f5a8ab5662f, type: 2}

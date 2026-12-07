@@ -31,6 +31,14 @@ namespace LastDescent.Boss
         }
 
         /// <inheritdoc/>
+        /// <inheritdoc/>
+        public override void OnNetworkDespawn()
+        {
+            // Every machine: the rock breaks where it stopped.
+            LastDescent.FX.FXEvents.PixelFx(LastDescent.FX.PixelFxId.BluntHit, transform.position, default, 0.7f);
+            base.OnNetworkDespawn();
+        }
+
         public override void OnNetworkSpawn()
         {
             _done = false;

@@ -107,7 +107,9 @@ namespace LastDescent.FX
         {
             Vector2 pos = transform.position;
             FXEvents.Spawn(_deathFx, pos);
-            FXEvents.PixelFx(health.Team == Team.Player ? PixelFxId.DissolveBurn : PixelFxId.Poof, pos);
+            string custom = GetComponentInParent<IDeathFxSource>()?.DeathFxId;
+            FXEvents.PixelFx(!string.IsNullOrEmpty(custom) ? custom
+                : health.Team == Team.Player ? PixelFxId.DissolveBurn : PixelFxId.Poof, pos);
             if (_deathShake > 0f) GameEvents.RaiseShake(pos, _deathShake);
             HitStopDirector.Report(health, _lastHit, true);
         }

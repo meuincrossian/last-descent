@@ -90,6 +90,7 @@ namespace LastDescent.DebugTools
                     case "-ld-demo": _autoDemo = true; break;
                     case "-ld-gun": _autoGun = next; break;
                     case "-ld-boss": _autoBoss = true; break;
+                    case "-ld-fxtest": _fxTest = 0; break;
                     case "-ld-drink": float.TryParse(next, out _drinkEvery); _nextDrink = 15f; break;
                 }
             }
@@ -122,6 +123,7 @@ namespace LastDescent.DebugTools
             if (!string.IsNullOrEmpty(_autoGun) && _service.State == SessionState.Solo) GiveGun();
             if (_autoBoss && _service.State == SessionState.Solo && PlayerRegistry.All.Count >= 2) StartBossCheck();
             if (_bossReportAt > 0f && Time.realtimeSinceStartup > _bossReportAt) { _bossReportAt = 0f; ReportBoss(); }
+            RunFxTest();
             if (_service.State == SessionState.Solo) PreviewDrink();
             if (_shotDone && _shotIndex < _shotCount && _shotEvery > 0f && Time.realtimeSinceStartup > _shotAt + _shotEvery * (_shotIndex + 1))
             {
@@ -137,6 +139,38 @@ namespace LastDescent.DebugTools
         }
 
         private float _bossReportAt;
+
+        // -ld-fxtest: play each playtest-4 pixelfx beside the local player and screenshot it (visual check).
+        private int _fxTest = -1;
+        private float _fxNext;
+        private static readonly string[] FxTestIds =
+        {
+            LastDescent.FX.PixelFxId.Quake, LastDescent.FX.PixelFxId.HeavyLanding, LastDescent.FX.PixelFxId.RuneCircle,
+            LastDescent.FX.PixelFxId.BluntHit, LastDescent.FX.PixelFxId.Implosion,
+            LastDescent.FX.PixelFxId.ClawSwipe, LastDescent.FX.PixelFxId.HeavyCleave, LastDescent.FX.PixelFxId.AcidSplash,
+            LastDescent.FX.PixelFxId.SoulRise,
+        };
+
+        private void RunFxTest()
+        {
+            if (_fxTest < 0 || _service.State != SessionState.Solo || PlayerRegistry.All.Count < 2) return;
+            if (_fxNext == 0f) _fxNext = Time.realtimeSinceStartup + 4f;
+            if (Time.realtimeSinceStartup < _fxNext) return;
+            if (_fxTest >= FxTestIds.Length) { _fxTest = -1; return; }
+            Vector2 at = PlayerRegistry.All[0].gameObject.transform.position + new Vector3(2.5f, 0f);
+            string id = FxTestIds[_fxTest];
+            bool ok = LastDescent.FX.FXEvents.PixelFxRadius(id, at, 2.5f);
+            Debug.Log($"[LD] FxTest: {id} played={ok}");
+            if (!string.IsNullOrEmpty(_shotPath)) StartCoroutine(ShotLater(_shotPath.Replace(".png", $"_fx_{id}.png"), 0.35f));
+            _fxTest++;
+            _fxNext = Time.realtimeSinceStartup + 1.5f;
+        }
+
+        private System.Collections.IEnumerator ShotLater(string path, float seconds)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            ScreenCapture.CaptureScreenshot(path);
+        }
 
         private void ReportBoss()
         {

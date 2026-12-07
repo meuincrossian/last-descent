@@ -56,6 +56,25 @@ namespace LastDescent.FX
         public const string DissolveBurn = "dissolve-burn";
         /// <summary>Sparkle burst for picking something up.</summary>
         public const string CollectBurst = "collect-burst";
+        // Playtest 4 additions (pixelfx, MIT), exported at 15 fps.
+        /// <summary>Ground cracks, rocks and dust (boss slam).</summary>
+        public const string Quake = "quake";
+        /// <summary>Heavy body landing (boss charge end).</summary>
+        public const string HeavyLanding = "heavy-landing";
+        /// <summary>Rune circle (boss summon).</summary>
+        public const string RuneCircle = "rune-circle";
+        /// <summary>Blunt impact (boss rock hits).</summary>
+        public const string BluntHit = "blunt-hit";
+        /// <summary>Implosion (boss pylon destroyed).</summary>
+        public const string Implosion = "implosion";
+        /// <summary>Claw marks (goblin melee).</summary>
+        public const string ClawSwipe = "claw-swipe";
+        /// <summary>Heavy cleave (skeleton sword).</summary>
+        public const string HeavyCleave = "heavy-cleave";
+        /// <summary>Acid splash (slime attack and death).</summary>
+        public const string AcidSplash = "acid-splash";
+        /// <summary>Soul rising (skeleton death).</summary>
+        public const string SoulRise = "soul-rise";
     }
 
     /// <summary>

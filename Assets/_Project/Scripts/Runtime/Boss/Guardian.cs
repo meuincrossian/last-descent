@@ -175,6 +175,7 @@ namespace LastDescent.Boss
         {
             BossEncounter.RaiseIntroStarted(position, seconds);
             FXEvents.PixelFxRadius(PixelFxId.SummonRise, position, 3f);
+            FXEvents.PixelFxRadius(PixelFxId.RuneCircle, position, 4f);
             if (_fx) _fx.Roar(position, 0.8f);
             else GameEvents.RaiseShake(position, 0.8f);
             if (_visual) _visual.PlayAttack(Vector2.down);

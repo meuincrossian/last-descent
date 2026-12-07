@@ -491,6 +491,55 @@ namespace LastDescent.EditorTools
             Debug.Log("[LD] Integration: Guardian art patched.");
         }
 
+        /// <summary>
+        /// Playtest 4: more pixelfx (MIT) for the boss and enemies. Imports the new sheets like the existing ones
+        /// (point filter, no mips, no NPOT scaling) but compressed, and gives each enemy type its attack/death effect.
+        /// </summary>
+        [MenuItem("LastDescent/Integration/Patch Enemy And Boss FX")]
+        public static void PatchEnemyBossFx()
+        {
+            var ids = new[]
+            {
+                PixelFxId.Quake, PixelFxId.HeavyLanding, PixelFxId.RuneCircle, PixelFxId.BluntHit,
+                PixelFxId.Implosion, PixelFxId.ClawSwipe, PixelFxId.HeavyCleave, PixelFxId.AcidSplash, PixelFxId.SoulRise,
+            };
+            foreach (var id in ids)
+            {
+                string path = $"Assets/_Project/Resources/PixelFx/{id}.png";
+                if (AssetImporter.GetAtPath(path) is not TextureImporter ti) { Debug.LogWarning($"[LD] FX sheet missing: {path}"); continue; }
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.filterMode = FilterMode.Point;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = 4096;
+                // Compressed (all sheet sizes are multiples of 4): the web data file sits near the CDN's 25 MiB cap.
+                ti.textureCompression = TextureImporterCompression.Compressed;
+                ti.SaveAndReimport();
+            }
+
+            var fx = new Dictionary<string, (string attack, string death)>
+            {
+                ["Enemy_Goblin_Dagger"] = (PixelFxId.ClawSwipe, ""),
+                ["Enemy_Skeleton_Sword"] = (PixelFxId.HeavyCleave, PixelFxId.SoulRise),
+                ["Enemy_Skeleton_Archer"] = ("", PixelFxId.SoulRise),
+                ["Enemy_Slime"] = (PixelFxId.AcidSplash, PixelFxId.AcidSplash),
+            };
+            foreach (var path in Find("t:EnemyDefinition", $"{Data}/Enemies"))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<EnemyDefinition>(path);
+                if (!def || !fx.TryGetValue(def.name, out var e)) continue;
+                var so = new SerializedObject(def);
+                so.FindProperty("_attackFx").stringValue = e.attack;
+                so.FindProperty("_deathFx").stringValue = e.death;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(def);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[LD] Integration: enemy and boss FX patched.");
+        }
+
         private static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
 
         private static IEnumerable<string> Find(string filter, string folder) =>

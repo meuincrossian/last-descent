@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Enemy_Skeleton_Sword
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemyDefinition
   _displayName: Skeleton Warrior
+  _attackFx: heavy-cleave
+  _deathFx: soul-rise
   _prefab: {fileID: 2113055832950404657, guid: 3c5e782f9248e41ae81466a9fae25feb, type: 3}
   _visualPrefab: {fileID: 910000023, guid: a7305902414c43d4b8c896027238348e, type: 3}
   _animatorController: {fileID: 9100000, guid: 95edd97b11ccc3943bbf520a5d37166c, type: 2}
