@@ -64,6 +64,9 @@ namespace LastDescent.DebugTools
         //   -ld-solo / -ld-demo                  start Solo with Bot / let DemoAutopilot play the local player
         //   -ld-gun <WeaponDefinition name>      give that gun to the local player once they are the Attacker
         private string _autoJoinFile, _autoCodeFile, _shotPath, _autoGun;
+        // -ld-boss: (solo, god mode) move both players into the boss room and start the fight (visual checks).
+        private bool _autoBoss;
+        private float _bossStep;
         private bool _autoHost, _autoSolo, _autoDemo, _autoDone, _shotDone, _codeWritten;
         private float _shotAt = 10f, _shotEvery, _drinkEvery, _nextDrink;
         private int _shotCount, _shotIndex;
@@ -86,6 +89,7 @@ namespace LastDescent.DebugTools
                     case "-ld-solo": _autoSolo = true; break;
                     case "-ld-demo": _autoDemo = true; break;
                     case "-ld-gun": _autoGun = next; break;
+                    case "-ld-boss": _autoBoss = true; break;
                     case "-ld-drink": float.TryParse(next, out _drinkEvery); _nextDrink = 15f; break;
                 }
             }
@@ -116,6 +120,8 @@ namespace LastDescent.DebugTools
                 if (demo && !demo.Active) demo.Begin();
             }
             if (!string.IsNullOrEmpty(_autoGun) && _service.State == SessionState.Solo) GiveGun();
+            if (_autoBoss && _service.State == SessionState.Solo && PlayerRegistry.All.Count >= 2) StartBossCheck();
+            if (_bossReportAt > 0f && Time.realtimeSinceStartup > _bossReportAt) { _bossReportAt = 0f; ReportBoss(); }
             if (_service.State == SessionState.Solo) PreviewDrink();
             if (_shotDone && _shotIndex < _shotCount && _shotEvery > 0f && Time.realtimeSinceStartup > _shotAt + _shotEvery * (_shotIndex + 1))
             {
@@ -128,6 +134,33 @@ namespace LastDescent.DebugTools
                 ScreenCapture.CaptureScreenshot(_shotPath);
                 Debug.Log($"[LD] RoomMenu: state {_service.State}, players {PlayerRegistry.All.Count}, code '{_service.JoinCode}', error '{_error}'");
             }
+        }
+
+        private float _bossReportAt;
+
+        private void ReportBoss()
+        {
+            var v = FindAnyObjectByType<LastDescent.Boss.GuardianVisual>(FindObjectsInactive.Include);
+            if (!v) { Debug.Log("[LD] BossCheck: no GuardianVisual"); return; }
+            Debug.Log($"[LD] BossCheck: visual '{v.name}' active={v.gameObject.activeInHierarchy} pos={v.transform.position}");
+            var cam = Camera.main;
+            if (cam) Debug.Log($"[LD] BossCheck: camera '{cam.name}' pos={cam.transform.position} ortho={cam.orthographicSize} mask={cam.cullingMask} screenPos={cam.WorldToScreenPoint(v.transform.position)}");
+            if (!string.IsNullOrEmpty(_shotPath)) ScreenCapture.CaptureScreenshot(_shotPath.Replace(".png", "_boss.png"));
+            foreach (var sr in v.GetComponentsInChildren<SpriteRenderer>(true))
+                Debug.Log($"[LD] BossCheck: sr '{sr.name}' enabled={sr.enabled} active={sr.gameObject.activeInHierarchy} sprite={(sr.sprite ? sr.sprite.name + " " + sr.sprite.rect : "null")} color={sr.color} bounds={sr.bounds} layer={sr.sortingLayerName}/{sr.sortingOrder} tex={(sr.sprite ? sr.sprite.texture.name + " " + sr.sprite.texture.format + " " + sr.sprite.texture.width + "x" + sr.sprite.texture.height : "-")} mat={(sr.sharedMaterial ? sr.sharedMaterial.name + "/" + sr.sharedMaterial.shader.name + " supported=" + sr.sharedMaterial.shader.isSupported : "null")} visible={sr.isVisible}");
+        }
+
+        private void StartBossCheck()
+        {
+            _bossReportAt = Time.realtimeSinceStartup + 8f;
+            if (_bossStep == 0f) _bossStep = Time.realtimeSinceStartup + 3f;
+            if (Time.realtimeSinceStartup < _bossStep) return;
+            _autoBoss = false;
+            DebugCheats.SetGodMode(true);
+            int i = 0;
+            foreach (var p in PlayerRegistry.All) p.ServerTeleport(new Vector2(182f + i++ * 1.2f, 31f));
+            LastDescent.Boss.BossEncounter.Request();
+            Debug.Log("[LD] RoomMenu: boss fight requested");
         }
 
         private void GiveGun()

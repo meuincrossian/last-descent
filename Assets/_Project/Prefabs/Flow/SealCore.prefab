@@ -219,7 +219,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Core.Health
   ShowTopMostFoldoutHeaderGroup: 1
   _team: 1
-  _maxHealth: 300
+  _maxHealth: 600
   _invulnerableAfterHit: 0
   _knockbackScale: 0
 --- !u!114 &8976041206950405746

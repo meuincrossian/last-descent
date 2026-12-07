@@ -28,11 +28,11 @@ MonoBehaviour:
   _trickle:
     TotalCount: -1
     StartDelay: 10
-    StartInterval: 9
-    EndInterval: 9
+    StartInterval: 13
+    EndInterval: 13
     MinBurst: 1
     MaxBurst: 1
-    MaxAlive: 3
-  _intervalScalePerLevel: 0.7
-  _burstPerLevel: 1
+    MaxAlive: 2
+  _intervalScalePerLevel: 0.9
+  _burstPerLevel: 0
   _maxAlivePerLevel: 2

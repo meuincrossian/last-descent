@@ -427,6 +427,70 @@ namespace LastDescent.EditorTools
             trail.emitting = true;
         }
 
+        /// <summary>
+        /// Playtest 4: the "Dungeon Guardian" sheets (4x4 per action) replace the stand-in skeleton art on the boss.
+        /// Sheets are imported at 1024 (frames 256 px) and compressed so the web build stays under the CDN file limit.
+        /// </summary>
+        [MenuItem("LastDescent/Integration/Patch Guardian Art")]
+        public static void PatchGuardianArt()
+        {
+            const string dir = "Assets/_Project/Art/Boss/DungeonGuardian";
+            var names = new[] { "Walk", "RockBlast360", "Charge", "Hit", "Death" };
+            var sheets = new Texture2D[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                string path = $"{dir}/{names[i]}.png";
+                if (AssetImporter.GetAtPath(path) is TextureImporter ti)
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    ti.alphaIsTransparency = true;
+                    ti.mipmapEnabled = false;
+                    ti.npotScale = TextureImporterNPOTScale.ToNearest; // 1254 -> 1024: 4x4 frames of 256 px
+                    ti.maxTextureSize = 1024;
+                    ti.filterMode = FilterMode.Bilinear;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.textureCompression = TextureImporterCompression.Compressed;
+                    ti.SaveAndReimport();
+                }
+                sheets[i] = Load<Texture2D>(path);
+                if (!sheets[i]) Debug.LogWarning($"[LD] Guardian art: {path} missing.");
+            }
+
+            EditPrefab($"{Prefabs}/Boss/Guardian.prefab", root =>
+            {
+                // The root SortingGroup sat on the Default sorting layer, which draws under the Floor layer: the whole
+                // boss was hidden by the floor (the "Guardian disappears" report). Sort it with characters.
+                var group = root.GetComponent<UnityEngine.Rendering.SortingGroup>();
+                if (group) { group.sortingLayerName = "Objects"; group.sortingOrder = 0; }
+                var visual = root.GetComponentInChildren<LastDescent.Boss.GuardianVisual>(true);
+                if (!visual) { Debug.LogWarning("[LD] Guardian has no GuardianVisual."); return; }
+                Set(visual, "_walkSheet", sheets[0]);
+                Set(visual, "_blastSheet", sheets[1]);
+                Set(visual, "_chargeSheet", sheets[2]);
+                Set(visual, "_hitSheet", sheets[3]);
+                Set(visual, "_deathSheet", sheets[4]);
+                Set(visual, "_frameWorldHeight", 4.2f);
+                Set(visual, "_unlitMaterial", Load<Material>("Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat"));
+                var so = new SerializedObject(visual);
+                so.FindProperty("_tint").colorValue = Color.white; // the new art is already coloured
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var sr = (SpriteRenderer)so.FindProperty("_sprite").objectReferenceValue;
+                if (sr)
+                {
+                    sr.color = Color.white;
+                    sr.sprite = null; // set from the sheet at runtime
+                    var t = sr.transform;
+                    t.localScale = Vector3.one; // the stand-in skeleton art was scaled 7.8x
+                    // Centre the body about 0.8 above the collider centre so the feet sit near its bottom.
+                    float parentY = t.parent ? t.parent.position.y - root.transform.position.y : 0f;
+                    float parentScale = t.parent ? Mathf.Max(0.01f, t.parent.lossyScale.y) : 1f;
+                    t.localPosition = new Vector3(0f, (0.8f - parentY) / parentScale, 0f);
+                }
+            });
+            AssetDatabase.SaveAssets();
+            Debug.Log("[LD] Integration: Guardian art patched.");
+        }
+
         private static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
 
         private static IEnumerable<string> Find(string filter, string folder) =>

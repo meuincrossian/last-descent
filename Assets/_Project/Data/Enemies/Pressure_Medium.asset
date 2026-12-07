@@ -30,7 +30,7 @@ MonoBehaviour:
     Cost: 1
     MaxPerWave: 0
   _trickle:
-    TotalCount: 18
+    TotalCount: 12
     StartDelay: 4
     StartInterval: 7
     EndInterval: 4

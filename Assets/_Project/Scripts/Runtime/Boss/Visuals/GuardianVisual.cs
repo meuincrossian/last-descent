@@ -22,6 +22,23 @@ namespace LastDescent.Boss
         [SerializeField, Min(0f)] private float _attackAnimTime = 0.5f;
         [SerializeField, Min(0f)] private float _hitAnimTime = 0.2f;
         [SerializeField] private ParticleSystem _aura;
+        [Tooltip("Unlit sprite material asset (URP Sprite-Unlit-Default). A referenced asset ships with the build; " +
+                 "Shader.Find alone can return a shader that was stripped from the player and draws nothing.")]
+        [SerializeField] private Material _unlitMaterial;
+        [Header("Sprite-sheet mode (Dungeon Guardian art): 4x4 sheets")]
+        [Tooltip("Each sheet is a 4x4 grid. Rows top to bottom: front (down), left, right, back (up); 4 frames per row. " +
+                 "With a Walk sheet set, the Animator is not used.")]
+        [SerializeField] private Texture2D _walkSheet;
+        [SerializeField] private Texture2D _blastSheet;
+        [SerializeField] private Texture2D _chargeSheet;
+        [SerializeField] private Texture2D _hitSheet;
+        [SerializeField] private Texture2D _deathSheet;
+        [Tooltip("World height of one frame (the sprite is centred on this object).")]
+        [SerializeField, Min(0.5f)] private float _frameWorldHeight = 4f;
+        [SerializeField, Min(1f)] private float _walkFps = 7f;
+        [SerializeField, Min(1f)] private float _actionFps = 8f;
+        [Tooltip("Speed (units/s) above which an attack is drawn with the Charge frames instead of RockBlast.")]
+        [SerializeField, Min(0f)] private float _chargeSpeed = 4f;
 
         [Header("Animator state prefixes")]
         [SerializeField] private string _idle = "Idle_";
@@ -35,14 +52,44 @@ namespace LastDescent.Boss
         private string _current;
         private float _lockedUntil;
         private bool _dead;
+        private float _speed;
+        private Sprite[] _clip;     // sheet mode: frames being played
+        private bool _clipLoops;
+        private float _clipStart;
 
+        private Sprite[] _walkFrames, _blastFrames, _chargeFrames, _hitFrames, _deathFrames;
+
+        private bool SheetMode => _walkFrames != null && _walkFrames.Length == 16;
+
+        // Cut a 4x4 sheet into 16 sprites, row-major from the top-left (row 0 = front).
+        private Sprite[] Slice(Texture2D sheet)
+        {
+            if (!sheet) return null;
+            int w = sheet.width / 4, h = sheet.height / 4;
+            var frames = new Sprite[16];
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 4; c++)
+                    frames[r * 4 + c] = Sprite.Create(sheet, new Rect(c * w, (3 - r) * h, w, h), new Vector2(0.5f, 0.5f),
+                        h / _frameWorldHeight, 0, SpriteMeshType.FullRect);
+            return frames;
+        }
         private static Material s_unlit;
 
         // Playtest 2: the dark-purple Guardian on the lit sprite material vanished in the dark boss room while its
         // (unlit) attacks stayed visible. Draw it unlit so it always reads.
         private void Awake()
         {
+            _walkFrames = Slice(_walkSheet);
+            _blastFrames = Slice(_blastSheet) ?? _walkFrames;
+            _chargeFrames = Slice(_chargeSheet) ?? _blastFrames;
+            _hitFrames = Slice(_hitSheet) ?? _walkFrames;
+            _deathFrames = Slice(_deathSheet) ?? _hitFrames;
+            if (SheetMode && _animator) _animator.enabled = false;
+            // Everything on the Objects layer shares order 0 and is Y-sorted; the boss room's floor rune circle
+            // sorted in front of the big sheet sprite and hid the boss (playtest 4). Keep it above floor decor.
+            if (SheetMode && _sprite) _sprite.sortingOrder = Mathf.Max(_sprite.sortingOrder, 5);
             if (!_sprite) return;
+            if (_unlitMaterial) { _sprite.sharedMaterial = _unlitMaterial; return; }
             if (!s_unlit)
             {
                 var shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
@@ -60,13 +107,31 @@ namespace LastDescent.Boss
 
         private void LateUpdate()
         {
-            if (_dead) return;
+            if (_dead) { StepSheet(); return; } // the death clip still plays (holds its last frame)
             Vector3 delta = transform.position - _lastPosition;
             _lastPosition = transform.position;
             float speed = Time.deltaTime > 0f ? delta.magnitude / Time.deltaTime : 0f;
+            _speed = speed;
             if (speed > _moveThreshold) _facing = FacingFor(delta);
-            if (Time.time < _lockedUntil) return;
+            if (Time.time < _lockedUntil) { StepSheet(); return; }
             Play((speed > _moveThreshold ? _move : _idle) + _facing);
+            StepSheet();
+        }
+
+        // Sheet mode: pick the frame for the current clip and facing.
+        private void StepSheet()
+        {
+            if (!SheetMode || !_sprite) return;
+            // An attack while dashing reads as the charge.
+            if (_clip == _blastFrames && _speed > _chargeSpeed && _chargeFrames != null && _chargeFrames.Length == 16) _clip = _chargeFrames;
+            var clip = _clip ?? _walkFrames;
+            float fps = clip == _walkFrames ? _walkFps : _actionFps;
+            int frame = (int)((Time.time - _clipStart) * fps);
+            frame = _clipLoops ? frame % 4 : Mathf.Min(frame, 3);
+            if (clip == _walkFrames && _current != null && _current.StartsWith(_idle)) frame = 0;
+            int row = _facing switch { "Left" => 1, "Right" => 2, "Back" => 3, _ => 0 };
+            var sprite = clip[row * 4 + frame];
+            if (sprite) _sprite.sprite = sprite;
         }
 
         /// <summary>Play the attack animation toward <paramref name="direction"/>.</summary>
@@ -141,6 +206,20 @@ namespace LastDescent.Boss
 
         private void Play(string state, bool force = false)
         {
+            if (SheetMode)
+            {
+                if (!force && state == _current) return;
+                _current = state;
+                _clipStart = Time.time;
+                _clipLoops = state.StartsWith(_move) || state.StartsWith(_idle);
+                _clip = state.StartsWith(_attack) ? _blastFrames
+                    : state.StartsWith(_hit) ? _hitFrames
+                    : state.StartsWith(_death) ? _deathFrames
+                    : _walkFrames;
+                if (_clip == null || _clip.Length != 16) _clip = _walkFrames;
+                StepSheet();
+                return;
+            }
             if (!_animator || !_animator.runtimeAnimatorController) return;
             if (!force && state == _current) return;
             _current = state;

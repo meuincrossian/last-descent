@@ -40,6 +40,11 @@ namespace LastDescent.UI
         private static MatchScreens _instance;
 
         private readonly Queue<Action> _queue = new();
+        // Shard popups close by themselves (playtest 4): the run keeps going under them and a missed CONTINUE
+        // left players fighting behind a dark wash.
+        private const float ShardPopupSeconds = 4f;
+        private GameObject _autoCloseRoot;
+        private float _autoCloseAt;
         private SessionService _service;
         private Canvas _canvas;
         private RectTransform _root, _event, _waiting, _pause, _leave;
@@ -124,7 +129,7 @@ namespace LastDescent.UI
                 return;
             }
             _canvas.enabled = true;
-
+            if (_autoCloseRoot && Time.unscaledTime >= _autoCloseAt) { _autoCloseRoot = null; Next(); }
             // Waiting for / lost the teammate (host only; a client that loses the host is sent back to the menu).
             int players = PlayerRegistry.All.Count;
             if (players >= 2) _hadPartner = true;
@@ -231,6 +236,7 @@ namespace LastDescent.UI
                 Destroy(child.gameObject);
             }
             _eventFocus = null;
+            _autoCloseRoot = null;
         }
 
         // ---------------- Event screens ----------------
@@ -249,6 +255,8 @@ namespace LastDescent.UI
             Label(f, "Shard", $"SHARD {ShardNumerals[index]}  /  {ShardNames[index]}", 0, 607, 1280, 29, 21, ShardColors[index],
                 align: TextAlignmentOptions.Top);
             FocusEvent(KitButton(f, "CONTINUE", PixelButton.Variant.Primary, 1008, 622, 224, 54, Next));
+            _autoCloseRoot = root.gameObject;
+            _autoCloseAt = Time.unscaledTime + ShardPopupSeconds;
         }
 
         // Kit "Screen / gather|seal|gate": full artwork, dark lower band, chapter chip, title, line, one button.

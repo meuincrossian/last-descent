@@ -1,0 +1,6 @@
+{
+    "name": "LastDescent.EditorTemp",
+    "references": ["LastDescent.Editor", "LastDescent.Runtime", "UnityEditor.TestRunner", "UnityEngine.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}

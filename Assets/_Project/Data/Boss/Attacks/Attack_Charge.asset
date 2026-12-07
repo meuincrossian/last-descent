@@ -23,6 +23,6 @@ MonoBehaviour:
   _distance: 10
   _speed: 16
   _phase2SpeedScale: 1.2
-  _damage: 30
+  _damage: 21
   _knockback: 14
   _endShake: 0.5
