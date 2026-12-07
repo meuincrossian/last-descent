@@ -29,5 +29,5 @@ MonoBehaviour:
     Weight: 1
     Cost: 3
     MaxPerWave: 1
-  _budget: 5
+  _budget: 4
   _maxCount: 3

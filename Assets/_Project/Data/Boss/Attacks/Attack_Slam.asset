@@ -22,7 +22,7 @@ MonoBehaviour:
   _recover: 0.9
   _radius: 3
   _reach: 3.5
-  _damage: 28
+  _damage: 20
   _knockback: 10
   _shake: 0.7
   _phase2RadiusScale: 1.25
