@@ -39,5 +39,55 @@ namespace LastDescent.Traps
             size = new Vector2(max.x - min.x + 1, max.y - min.y + 1);
             centerOffset = new Vector2((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
         }
+
+        /// <summary>
+        /// The 8 neighbour offsets of a cell, indexed by 8-way direction: 0 = +X (right), then counter-clockwise
+        /// in 45° steps (1 = up-right, 2 = up, ... 6 = down, 7 = down-right).
+        /// </summary>
+        public static readonly Vector2Int[] Neighbours =
+        {
+            new(1, 0), new(1, 1), new(0, 1), new(-1, 1), new(-1, 0), new(-1, -1), new(0, -1), new(1, -1),
+        };
+
+        /// <summary>8-way direction index (see <see cref="Neighbours"/>) closest to <paramref name="dir"/>; a zero vector keeps <paramref name="fallback"/>.</summary>
+        public static int Direction8(Vector2 dir, int fallback)
+        {
+            if (dir.sqrMagnitude < 1e-4f) return fallback;
+            int step = Mathf.RoundToInt(Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg / 45f);
+            return ((step % 8) + 8) % 8;
+        }
+
+        /// <summary>Steps (0..4) between two 8-way directions, the short way round.</summary>
+        public static int DirectionSteps(int a, int b)
+        {
+            int d = (((a - b) % 8) + 8) % 8;
+            return d > 4 ? 8 - d : d;
+        }
+
+        /// <summary>
+        /// True if <paramref name="cell"/> is one of the 3 front cells of <paramref name="center"/> facing
+        /// <paramref name="facing"/>: the neighbour in that direction and the two neighbours on either side of it.
+        /// </summary>
+        public static bool IsFrontCell(Vector2Int center, int facing, Vector2Int cell)
+        {
+            var offset = cell - center;
+            for (int k = -1; k <= 1; k++)
+                if (Neighbours[(facing + k + 8) % 8] == offset) return true;
+            return false;
+        }
+
+        /// <summary>The front cell of <paramref name="center"/> facing <paramref name="facing"/> whose centre is nearest <paramref name="world"/>.</summary>
+        public static Vector2Int NearestFrontCell(Vector2Int center, int facing, Vector2 world)
+        {
+            Vector2Int best = center + Neighbours[facing];
+            float bestDist = (CellCenter(best) - world).sqrMagnitude;
+            for (int k = -1; k <= 1; k += 2)
+            {
+                var cell = center + Neighbours[(facing + k + 8) % 8];
+                float d = (CellCenter(cell) - world).sqrMagnitude;
+                if (d < bestDist) { best = cell; bestDist = d; }
+            }
+            return best;
+        }
     }
 }

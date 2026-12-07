@@ -72,6 +72,7 @@ namespace LastDescent.Flow
             switch (SurvivalRules.OnPlayerDied(Phase))
             {
                 case DeathOutcome.Defeat:
+                    Debug.Log($"[Flow] Defeat trigger: {p.gameObject.name} (role {p.Role}) died in phase {Phase} (one down = both lose).", this);
                     ServerTeamFailed?.Invoke("A raider has fallen.");
                     break;
                 case DeathOutcome.Downed:
@@ -80,7 +81,10 @@ namespace LastDescent.Flow
                     p.ServerSetControlEnabled(false);
                     DownedRpc(Ref(p));
                     if (SurvivalRules.IsTeamWiped(PlayerRegistry.All.Count, _downed.Count))
+                    {
+                        Debug.Log($"[Flow] Defeat trigger: team wiped in phase {Phase} ({_downed.Count}/{PlayerRegistry.All.Count} downed).", this);
                         ServerTeamFailed?.Invoke("Both raiders are down.");
+                    }
                     break;
             }
         }

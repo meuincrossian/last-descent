@@ -245,6 +245,9 @@ namespace LastDescent.EditorTools
             body.freezeRotation = true;
             body.interpolation = RigidbodyInterpolation2D.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            // Clients: kinematic body driven by the server's NetworkTransform (like enemies), so local physics can't
+            // shove or desync the boss.
+            root.AddComponent<NetworkRigidbody2D>();
             var col = root.AddComponent<CircleCollider2D>();
             col.radius = 1.2f;
             col.offset = new Vector2(0f, 0.6f);

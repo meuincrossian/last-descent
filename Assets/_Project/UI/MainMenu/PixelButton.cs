@@ -1,6 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace LastDescent.UI
@@ -11,8 +13,9 @@ namespace LastDescent.UI
     /// the Edge, the Bevel showing 4 px under the Face, a 2 px Highlight along the top and left, and stepped (notched)
     /// corners. Those layers are painted once per variant and state into a small 54 × 54 texture that is 9-sliced
     /// horizontally, so any width keeps the exact corner shape and the whole button scales with its height.
-    /// States: normal, hover, focus (keyboard/gamepad selection, gold corner brackets), pressed (label sinks 2 px),
-    /// disabled, plus the owner-driven <see cref="Busy"/>, <see cref="Selected"/> and <see cref="Locked"/>.
+    /// States: normal, hover, focus (keyboard/gamepad selection while <see cref="UiKit.Navigating"/>, gold corner
+    /// brackets), pressed (label sinks 2 px; held briefly after activation), disabled, plus the owner-driven
+    /// <see cref="Busy"/>, <see cref="Selected"/> and <see cref="Locked"/>.
     /// </summary>
     public class PixelButton : Button
     {
@@ -61,8 +64,9 @@ namespace LastDescent.UI
         private TextMeshProUGUI _label, _lock;
         private string _text = "";
         private float _fontSize;
-        private bool _busy, _selected, _locked;
+        private bool _busy, _selected, _locked, _held;
         private SelectionState _state;
+        private Coroutine _hold;
 
         /// <summary>Label text (for icon buttons: the symbol, e.g. "?").</summary>
         public string Text { get => _text; set { _text = value ?? ""; Apply(); } }
@@ -126,13 +130,42 @@ namespace LastDescent.UI
         }
 
         /// <inheritdoc/>
+        public override void OnPointerClick(PointerEventData eventData)
+        {
+            base.OnPointerClick(eventData); // runs onClick: the next screen is shown in this same frame
+            // Like Button.OnSubmit for Enter: keep the Pressed look a moment instead of dropping to Hover/Normal.
+            if (eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable())
+            {
+                if (_hold != null) StopCoroutine(_hold);
+                _hold = StartCoroutine(HoldPressed());
+            }
+        }
+
+        private IEnumerator HoldPressed()
+        {
+            _held = true;
+            Apply();
+            yield return new WaitForSecondsRealtime(colors.fadeDuration);
+            _held = false;
+            Apply();
+        }
+
+        /// <inheritdoc/>
+        protected override void OnDisable()
+        {
+            _held = false; // the hold coroutine stops with the object
+            base.OnDisable();
+        }
+
+        /// <inheritdoc/>
         protected override void OnRectTransformDimensionsChange()
         {
             base.OnRectTransformDimensionsChange();
             Apply();
         }
 
-        private void Apply()
+        /// <summary>Redraw the current look (also when <see cref="UiKit.Navigating"/> changes).</summary>
+        internal void Apply()
         {
             // Setting transition in Create() calls DoStateTransition before the parts exist.
             if (!_art || !_label || !_lock) return;
@@ -140,9 +173,10 @@ namespace LastDescent.UI
             {
                 SelectionState.Disabled => Look.Disabled,
                 SelectionState.Pressed => Look.Pressed,
+                _ when _held => Look.Pressed,
                 _ when _selected => Look.Selected,
                 SelectionState.Highlighted => Look.Hover,
-                SelectionState.Selected => Look.Focus,
+                SelectionState.Selected when UiKit.Navigating => Look.Focus,
                 _ => Look.Normal,
             };
             var colors = _variant == Variant.Primary ? PrimaryColors : SecondaryColors;

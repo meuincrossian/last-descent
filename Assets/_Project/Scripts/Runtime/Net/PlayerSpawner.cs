@@ -16,6 +16,9 @@ namespace LastDescent.Net
     /// (<see cref="GameTime.SetPaused"/>, synced by a NetworkVariable) and waits (Reconnect Seconds, default 60):
     /// the next client to join takes the partner's slot and gets their position, role, HP, gold, scrap, weapons,
     /// grenades and trap slots back, then play resumes. If nobody joins in time the run ends in defeat.
+    /// Players are recognised by their Unity Authentication PlayerId (<see cref="NetworkBootstrap.PlayerIdOf"/>):
+    /// if a player reconnects before the server noticed their old connection drop, the old connection is dropped and
+    /// the new one gets that player's avatar state back at once (lobby or run), with no pause.
     /// Place one in the game scene (it is an in-scene NetworkObject).
     /// </summary>
     public class PlayerSpawner : NetworkBehaviour
@@ -36,6 +39,7 @@ namespace LastDescent.Net
         private readonly Dictionary<ulong, NetworkObject> _byClient = new();
         private readonly Dictionary<PlayerAvatar, bool> _controlBeforePause = new();
         private PartnerState _lostPartner;
+        private string _lostPartnerId;
         private float _reconnectDeadline;
         private NetworkObject _bot;
         private bool _runEnded;
@@ -82,8 +86,30 @@ namespace LastDescent.Net
 
         private void OnClientConnected(ulong clientId)
         {
+            if (TakeOverOlderConnection(clientId)) return;
             if (WaitingForPartner) Rejoin(clientId);
             else SpawnPlayerFor(clientId);
+        }
+
+        // The same player connected again while their old connection still counts (common on WebSocket relay): drop the
+        // old connection and move their avatar state onto the new one. The old avatar leaves _byClient first, so the old
+        // connection's disconnect finds no avatar and neither pauses, counts down nor despawns anything.
+        private bool TakeOverOlderConnection(ulong clientId)
+        {
+            var boot = NetworkManager.GetComponent<NetworkBootstrap>();
+            if (!boot || !boot.TryFindOlderConnection(clientId, out ulong oldClientId)) return false;
+
+            _byClient.TryGetValue(oldClientId, out var oldObject);
+            _byClient.Remove(oldClientId);
+            var state = oldObject && oldObject.TryGetComponent(out PlayerAvatar oldAvatar) ? PartnerState.Capture(oldAvatar) : null;
+            if (oldObject && oldObject.IsSpawned) oldObject.Despawn(true);
+            Debug.Log($"[LD] Player {boot.PlayerIdOf(clientId)} reconnected as client {clientId}; dropping old client {oldClientId} (had avatar: {state != null}).", this);
+            NetworkManager.DisconnectClient(oldClientId);
+            if (state == null) return false; // nothing to hand over: continue as a normal join
+
+            var no = SpawnPlayerFor(clientId, state.Position);
+            if (no && no.TryGetComponent(out PlayerAvatar avatar)) state.ApplyTo(avatar);
+            return true;
         }
 
         private NetworkObject SpawnPlayerFor(ulong clientId) => SpawnPlayerFor(clientId, NextSpawnPosition());
@@ -138,12 +164,20 @@ namespace LastDescent.Net
         private void OnClientDisconnected(ulong clientId)
         {
             if (clientId == NetworkManager.ServerClientId || NetworkManager.ShutdownInProgress) return;
-            _byClient.TryGetValue(clientId, out var avatarObject);
+            bool hadAvatar = _byClient.TryGetValue(clientId, out var avatarObject);
             _byClient.Remove(clientId);
             var avatar = avatarObject ? avatarObject.GetComponent<PlayerAvatar>() : null;
             if (avatarObject) StartCoroutine(DespawnNextFrame(avatarObject));
 
             if (_runEnded || WaitingForPartner || SessionService.CurrentMode == NetMode.Solo) return;
+            // Only the loss of the last remote player pauses the run. A connection that never got an avatar (failed or
+            // extra join) or a stale duplicate (the partner already reconnected on a new connection before the old one
+            // timed out) used to start the countdown with the partner still in the game, ending in a false defeat.
+            if (!hadAvatar || HasRemotePlayer())
+            {
+                Debug.Log($"[LD] Client {clientId} left (had avatar: {hadAvatar}, another remote player still in: {HasRemotePlayer()}); not the partner's last connection, no reconnect wait.", this);
+                return;
+            }
             if (_phase == RoundPhase.Lobby)
             {
                 // Still in the lobby: just free the slot so someone can join again.
@@ -152,11 +186,20 @@ namespace LastDescent.Net
             }
             // Mid-run: freeze the run and keep the partner's slot open for a while.
             _lostPartner = avatar ? PartnerState.Capture(avatar) : null;
+            var boot = NetworkManager.GetComponent<NetworkBootstrap>();
+            _lostPartnerId = boot ? boot.PlayerIdOf(clientId) : null;
             _reconnectDeadline = Time.unscaledTime + _reconnectSeconds;
             ReconnectSecondsLeft = Mathf.CeilToInt(_reconnectSeconds);
             WaitingForPartner = true;
             SetPaused(true, avatar);
             GameEvents.RaiseNotify("Your teammate disconnected. Waiting for them to reconnect...", 4f);
+        }
+
+        private bool HasRemotePlayer()
+        {
+            foreach (var kv in _byClient)
+                if (kv.Key != NetworkManager.ServerClientId && kv.Value && kv.Value.IsSpawned) return true;
+            return false;
         }
 
         // NGO may still touch the dropped player object during this frame's disconnect handling.
@@ -178,8 +221,14 @@ namespace LastDescent.Net
         {
             var no = SpawnPlayerFor(clientId, _lostPartner != null ? _lostPartner.Position : NextSpawnPosition());
             if (!no) return; // not a real client yet: keep waiting
+            // Two-player runs have one free slot, so whoever joins takes it; the PlayerId only tells us if it is the same
+            // sign-in (a relaunched build or reloaded web page signs in as a new player and still gets the slot).
+            var boot = NetworkManager.GetComponent<NetworkBootstrap>();
+            string joinedId = boot ? boot.PlayerIdOf(clientId) : null;
+            Debug.Log($"[LD] Client {clientId} takes the dropped partner's slot (same player: {(_lostPartnerId == null || joinedId == null ? "unknown" : (joinedId == _lostPartnerId).ToString())}).", this);
             if (_lostPartner != null && no.TryGetComponent(out PlayerAvatar avatar)) _lostPartner.ApplyTo(avatar);
             _lostPartner = null;
+            _lostPartnerId = null;
             WaitingForPartner = false;
             ReconnectSecondsLeft = 0;
             SetPaused(false, null);
@@ -190,9 +239,11 @@ namespace LastDescent.Net
         {
             // Rule: the run needs both players. The world stays frozen under the defeat screen.
             _lostPartner = null;
+            _lostPartnerId = null;
             WaitingForPartner = false;
             ReconnectSecondsLeft = 0;
             _runEnded = true;
+            Debug.Log($"[LD] Defeat trigger: partner did not reconnect within {_reconnectSeconds}s (phase {_phase}).", this);
             GameEvents.RaiseNotify("Your teammate did not reconnect. The run is over.", 5f);
             PartnerLost?.Invoke();
             GameEvents.RaiseRunEnded(false);

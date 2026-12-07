@@ -27,6 +27,19 @@ namespace LastDescent.Player
         [SerializeField] private RuntimeAnimatorController _attackerBlaster;
         [SerializeField] private RuntimeAnimatorController _defender;
 
+        [Header("Weapons drawn into each sheet (others are shown by HeldWeaponVisual)")]
+        [SerializeField] private WeaponDefinition[] _swordSheetWeapons = System.Array.Empty<WeaponDefinition>();
+        [SerializeField] private WeaponDefinition[] _blasterSheetWeapons = System.Array.Empty<WeaponDefinition>();
+        [SerializeField] private WeaponDefinition[] _defenderSheetWeapons = System.Array.Empty<WeaponDefinition>();
+
+        [Header("Attack start (normalised clip time of the strike frame, so it lands on the attack event)")]
+        [Tooltip("Attacker Attack_*: 9 keys at 14 fps, the slash arc is key 3.")]
+        [SerializeField, Range(0f, 0.95f)] private float _swordAttackStart = 0.33f;
+        [Tooltip("Attacker_Blaster Attack_*: 9 keys at 14 fps, the muzzle flash is key 2.")]
+        [SerializeField, Range(0f, 0.95f)] private float _blasterAttackStart = 0.22f;
+        [Tooltip("Defender Attack_*: 8 keys at 13 fps, the strike is key 3.")]
+        [SerializeField, Range(0f, 0.95f)] private float _defenderAttackStart = 0.375f;
+
         private PlayerAvatar _avatar;
         private WeaponHolder _holder;
         private HunterSkinSheet _hunter;
@@ -38,6 +51,22 @@ namespace LastDescent.Player
 
         /// <summary>True while the lobby skin is used.</summary>
         public bool UsesHunterSkin => _avatar == null || _avatar.Role == PlayerRole.None;
+
+        /// <summary>The body renderer (sorting, material and alpha reference for held items).</summary>
+        public SpriteRenderer Body => _renderer;
+
+        /// <summary>
+        /// True if the sheet used for the current role and <paramref name="weapon"/> already draws that weapon in the
+        /// character's hands. False for the lobby skin (it has no weapon).
+        /// </summary>
+        public bool SheetDrawsWeapon(WeaponDefinition weapon)
+        {
+            if (!weapon || UsesHunterSkin) return false;
+            var controller = PickController();
+            var drawn = controller == _defender ? _defenderSheetWeapons
+                : controller == _attackerBlaster ? _blasterSheetWeapons : _swordSheetWeapons;
+            return drawn != null && System.Array.IndexOf(drawn, weapon) >= 0;
+        }
 
         private void Awake()
         {
@@ -107,7 +136,16 @@ namespace LastDescent.Player
             _facing = facing;
             if (UsesHunterSkin) { ApplyHunterFrame(); return; }
             if (!_animator || !_animator.enabled || !_animator.runtimeAnimatorController) return;
-            if (changed || restart) _animator.Play(CharacterAnim.StateName(action, facing), 0, 0f);
+            if (!changed && !restart) return;
+            float start = action == CharacterAction.Attack ? AttackStart() : 0f;
+            _animator.Play(CharacterAnim.StateName(action, facing), 0, start);
+        }
+
+        private float AttackStart()
+        {
+            var controller = _animator.runtimeAnimatorController;
+            return controller == _defender ? _defenderAttackStart
+                : controller == _attackerBlaster ? _blasterAttackStart : _swordAttackStart;
         }
 
         /// <summary>White/red flash when hit (works with both skins); softer under <see cref="PlayerOptions.ReduceMotion"/>.</summary>

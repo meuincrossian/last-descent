@@ -26,6 +26,7 @@ namespace LastDescent.UI
         private RectTransform _home, _play, _join, _quit, _guide;
         private SettingsScreen _settings;
         private PixelButton _playOpen, _create, _joinOpen, _bot, _joinGo, _cancelQuit, _guideBack;
+        private PixelButton _pending; // the button that started the current create/join/bot attempt
         private TMP_InputField _code;
         private TextMeshProUGUI _status;
         private string _error = "";
@@ -69,7 +70,7 @@ namespace LastDescent.UI
             foreach (var b in new[] { _create, _joinOpen, _bot, _joinGo })
             {
                 b.interactable = offline;
-                b.Busy = !offline;
+                b.Busy = !offline && b == _pending; // only the button used shows Busy; the others are just disabled
             }
             _status.text = _service.State switch
             {
@@ -87,6 +88,8 @@ namespace LastDescent.UI
                 else if (_join.gameObject.activeSelf) Show(_play);
             }
         }
+
+        private void LateUpdate() => UpdateNavigation();
 
         // SessionService lives in the scene and is recreated on every reload.
         private void Bind(SessionService service)
@@ -112,6 +115,7 @@ namespace LastDescent.UI
         {
             string code = (_code.text ?? "").Trim().ToUpperInvariant();
             if (code.Length == 0) { _error = "ENTER A ROOM CODE"; return; }
+            _pending = _joinGo;
             Run(_service.JoinByCodeAsync(code));
         }
 
@@ -184,9 +188,9 @@ namespace LastDescent.UI
             _play = Overlay(root, "Play Co-op");
             var d = Dialog(Frame(_play), "Dialog", 388, 244, 233, Hex("#677992"), "PLAY CO-OP", Title,
                 "Create a room or join a friend.", out _, out _);
-            _create = KitButton(d, "CREATE ROOM", PixelButton.Variant.Primary, 22, 87, 224, 54, () => Run(_service.CreateSessionAsync()));
+            _create = KitButton(d, "CREATE ROOM", PixelButton.Variant.Primary, 22, 87, 224, 54, () => { _pending = _create; Run(_service.CreateSessionAsync()); });
             _joinOpen = KitButton(d, "JOIN ROOM", PixelButton.Variant.Secondary, 262, 87, 224, 54, () => { _error = ""; Show(_join); });
-            _bot = KitButton(d, "PLAY WITH BOT", PixelButton.Variant.Secondary, 22, 157, 224, 54, () => { _error = ""; _service.StartSoloWithBot(); });
+            _bot = KitButton(d, "PLAY WITH BOT", PixelButton.Variant.Secondary, 22, 157, 224, 54, () => { _error = ""; _pending = _bot; _service.StartSoloWithBot(); });
             KitButton(d, "BACK", PixelButton.Variant.Secondary, 262, 157, 224, 54, () => Show(null));
         }
 

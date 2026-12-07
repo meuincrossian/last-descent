@@ -53,6 +53,7 @@ namespace LastDescent.Boss
         private bool _dead;
         private bool _enraged;
         private float _nextArmorFxAt;
+        private float _windupEndsAt;
 
         /// <summary>Every machine: armor changed. Args: fraction 0..1, active pylons.</summary>
         public event Action<float, int> ArmorChanged;
@@ -67,6 +68,11 @@ namespace LastDescent.Boss
         public float ArmorFraction => _armorFraction.Value;
         /// <summary>Current attack state (server).</summary>
         public AttackState AttackState => _cycle.State;
+        /// <summary>
+        /// Every machine: true while the boss winds up an attack (set by the windup RPC, so host and client agree).
+        /// Ends when the strike starts or the boss dies. The HUD shows the kit's "BOSS INCOMING" alert from it.
+        /// </summary>
+        public bool IsWindingUp => !_dead && Time.time < _windupEndsAt;
 
         // ---------------- IBossAttackHost ----------------
 
@@ -254,7 +260,11 @@ namespace LastDescent.Boss
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void WindupClientRpc(float seconds) { if (_visual) _visual.PlayWindup(seconds); }
+        private void WindupClientRpc(float seconds)
+        {
+            _windupEndsAt = Time.time + seconds;
+            if (_visual) _visual.PlayWindup(seconds);
+        }
 
         private void HandleCue(BossCue cue)
         {
@@ -352,6 +362,7 @@ namespace LastDescent.Boss
         {
             Vector2 position = transform.position;
             float seconds = _definition ? _definition.DeathSequenceDuration : 3f;
+            _windupEndsAt = 0f;
             foreach (var c in _colliders) if (c) c.enabled = false;
             if (_visual) _visual.PlayDeath(seconds);
             if (_shield) _shield.Set(0f);

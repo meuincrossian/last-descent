@@ -89,7 +89,16 @@ namespace LastDescent.Core
         private static void Bind(InputActionMap map, string action, Action callback) =>
             map.FindAction(action, true).performed += _ => callback();
 
-        private void OnEnable() => _instance?.Enable();
+        private void OnEnable()
+        {
+            _instance?.Enable();
+            // PERF-01: with an OS input method on (Vietnamese Telex/VNI, CJK...), letter keys go to the IME
+            // composition first (Telex uses W, S, A, D as tone/vowel keys), so the Input System sees W/A/S/D drop
+            // and come back while held: WASD movement stutters, arrow keys (never composed) stay smooth.
+            // Gameplay has no text entry, so composition is off while the player has control. Not restored on
+            // disable: a text field turns it back on itself when focused (TMP_InputField does).
+            Keyboard.current?.SetIMEEnabled(false);
+        }
         private void OnDisable() => _instance?.Disable();
 
         private void OnDestroy()

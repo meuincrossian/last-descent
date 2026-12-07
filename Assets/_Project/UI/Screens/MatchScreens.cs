@@ -150,6 +150,8 @@ namespace LastDescent.UI
             }
         }
 
+        private void LateUpdate() => UpdateNavigation();
+
         private void OpenPause()
         {
             _leave.gameObject.SetActive(false);

@@ -9,10 +9,12 @@ namespace LastDescent.Player
     /// to <see cref="PlayerVisuals"/>. Runs on every machine from data that is already synced: position
     /// (NetworkTransform), attack RPCs (<see cref="AttackController.Attacked"/>) and <see cref="Health"/> events.
     /// NetworkAnimator is not used: the pack controllers have no parameters or transitions, states are played by name.
+    /// Also poses the <see cref="HeldWeaponVisual"/> (weapons the sheet does not draw) from the same facing and attacks.
     /// </summary>
     public class PlayerAnimator : MonoBehaviour
     {
         [SerializeField] private PlayerVisuals _visuals;
+        [SerializeField] private HeldWeaponVisual _held;
         [Tooltip("Seconds the attack pose is held after an attack.")]
         [SerializeField, Min(0.05f)] private float _attackPoseTime = 0.35f;
         [SerializeField, Min(0.05f)] private float _hitPoseTime = 0.25f;
@@ -43,6 +45,7 @@ namespace LastDescent.Player
             _armor = GetComponent<ArmorSkill>();
             _health = GetComponent<Health>();
             if (!_visuals) _visuals = GetComponentInChildren<PlayerVisuals>();
+            if (!_held) _held = GetComponentInChildren<HeldWeaponVisual>();
             _lastPos = transform.position;
         }
 
@@ -65,6 +68,7 @@ namespace LastDescent.Player
             _attackDir = dir;
             _attackUntil = Time.time + _attackPoseTime;
             _restartAttack = true;
+            if (_held) _held.PlayAttack(weapon);
         }
 
         private void OnDamaged(Health h, DamageInfo info)
@@ -109,6 +113,7 @@ namespace LastDescent.Player
             var action = CharacterAnim.Choose(dead, Time.time < _hitUntil, attacking, moving);
             _visuals.Show(action, _facing, _restartAttack && action == CharacterAction.Attack);
             _restartAttack = false;
+            if (_held) _held.Pose(_facing, attacking ? _attackDir : Vector2.zero, !dead);
         }
     }
 }

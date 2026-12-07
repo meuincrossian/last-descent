@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 391ae02b3d3bb44dc8aff1fbc7923616, type: 3}
   m_Name: PlayerMovement
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Player.PlayerMovementSettings
-  _moveSpeed: 5.5
+  _moveSpeed: 6.05
   _acceleration: 60
   _dodgeSpeed: 13
   _dodgeDuration: 0.22
