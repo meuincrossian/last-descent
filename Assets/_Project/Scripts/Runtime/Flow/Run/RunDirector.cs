@@ -312,16 +312,19 @@ namespace LastDescent.Flow
             _guideStep.Value = GuideStep.DefendCorridor2;
         }
 
-        // The Attacker's win does not cut the Defender's corridor-2 defense short: it runs its full count
-        // (Corridor2Defended). Playtest 3: stopping it here made the Defender's wave count depend on the Attacker's speed.
+        // Shard II comes as soon as the Attacker clears the first chamber (user decision after playtest 3), and the
+        // Defender's corridor-2 defense stops there: its monsters are removed, so nothing keeps attacking.
         private void Room3Won()
         {
             _roundsCleared.Value = 2;
             _room3Cleared = true;
+            _shards.ServerReveal(ShardRules.Arcane, _map.PillarPosition(MediumRoom));
+            StopPillar(EasyRoom, true);
+            Corridor2Defended();
             SetDoor(_map.Door(3, Exit), false);
             SetDoor(_map.Door(3, Entrance), false);
             _guideStep.Value = GuideStep.AttackerToRoom4;
-            NotifyRpc("Chamber cleared. The Knight presses on; the Engineer holds.", 3f);
+            NotifyRpc("Chamber cleared. Shard II is yours. The Knight presses on.", 3f);
         }
 
         // Round 3 ──────────────────────────────────────────────
@@ -373,8 +376,8 @@ namespace LastDescent.Flow
             PausePillar(MediumRoom);
         }
 
-        // Shard II: only when the corridor-3 pressure has spawned its full count and all of it is dead (PressureDone),
-        // never as a side effect of the Attacker clearing room 4 (playtest 3, GP-01).
+        // Corridor-3 defense over (full count dead, or stopped when the Attacker clears room 4). Shard II is granted
+        // in Room3Won, so this only switches the core off.
         private void Corridor3Defended()
         {
             if (_corridor3Defended) return;
@@ -382,8 +385,6 @@ namespace LastDescent.Flow
             var core = SealCore.ForCorridor(3);
             if (core) core.ServerSetActive(false);
             if (_activeCorridor.Value == 3) _activeCorridor.Value = 0;
-            Vector2 at = core ? (Vector2)core.transform.position : _map.PillarPosition(MediumRoom);
-            _shards.ServerReveal(ShardRules.Arcane, at);
         }
 
         private IEnumerator Room4Won()
@@ -392,8 +393,9 @@ namespace LastDescent.Flow
             _busy = true;
             _room4Cleared = true;
             _shards.ServerReveal(ShardRules.Crimson, _map.PillarPosition(HardRoom));
-            if (!_corridor3Defended)
-                NotifyRpc("Engineer: hold the Seal Core. Shard II appears when the last monster falls.", 4f);
+            // Same rule as Shard II: the shard stops the Defender's corridor fight, so the reunion starts clean.
+            if (_corridor3Started) StopPillar(MediumRoom, true);
+            Corridor3Defended();
             yield return new WaitForSeconds(Tune(t => t.ShardGlowSeconds, 1f) + ShardPickupVisual.FlySeconds + 0.4f);
             _busy = false;
             SetPhase(RoundPhase.Reunion);
@@ -590,6 +592,8 @@ namespace LastDescent.Flow
             if (mode == SpawnerMode.RoomEncounter) RoomCleared(roomId);
             else if (mode == SpawnerMode.CorridorPressure) PressureDone(roomId);
         }
+
+        private void StopPillar(int roomId, bool killAlive) => SpawnerRegistry.ForRoom(roomId)?.ServerStop(killAlive);
 
         private void PausePillar(int roomId) => SpawnerRegistry.ForRoom(roomId)?.ServerPause(Tune(t => t.PillarRestSeconds, 6f));
 

@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using System.Threading.Tasks;
 using LastDescent.Core;
 using Unity.Netcode;
@@ -171,6 +172,8 @@ namespace LastDescent.Net
 
             SetState(SessionState.Connecting);
             Mode = NetMode.OnlineClient;
+            // Tells the host who we are, so a reconnect gets our own avatar back (NetworkBootstrap, PlayerSpawner).
+            _manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(AuthenticationService.Instance.PlayerId ?? string.Empty);
             try
             {
                 // The Sessions package configures Relay and calls NetworkManager.StartClient().
