@@ -9,6 +9,10 @@ namespace LastDescent.Enemies
     {
         [Header("Identity")]
         [SerializeField] private string _displayName = "Enemy";
+        [Tooltip("pixelfx id played where a melee attack lands (empty = none). See LastDescent.FX.PixelFxId.")]
+        [SerializeField] private string _attackFx = "";
+        [Tooltip("pixelfx id played when this enemy dies (empty = the default poof).")]
+        [SerializeField] private string _deathFx = "";
         [Tooltip("Networked enemy prefab (root has NetworkObject + Enemy) that the pillars spawn.")]
         [SerializeField] private GameObject _prefab;
         [Tooltip("Art pack visual nested under the enemy prefab (sprite + Animator).")]
@@ -65,6 +69,10 @@ namespace LastDescent.Enemies
 
         /// <summary>Name for UI/debug.</summary>
         public string DisplayName => _displayName;
+        /// <summary>pixelfx id for a landed melee attack (may be empty).</summary>
+        public string AttackFx => _attackFx;
+        /// <summary>pixelfx id for the death (may be empty).</summary>
+        public string DeathFx => _deathFx;
         /// <summary>Networked prefab to spawn.</summary>
         public GameObject Prefab => _prefab;
         /// <summary>Art pack visual prefab.</summary>

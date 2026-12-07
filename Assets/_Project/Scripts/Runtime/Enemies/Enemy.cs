@@ -13,7 +13,7 @@ namespace LastDescent.Enemies
     /// NavMeshPlus surface; collider on layer Enemy. HP from <see cref="Health"/> (Team.Enemy).
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(Health), typeof(StatusEffects))]
-    public class Enemy : NetworkBehaviour, IEnemyContext
+    public class Enemy : NetworkBehaviour, IEnemyContext, LastDescent.FX.IDeathFxSource
     {
         [SerializeField] private EnemyDefinition _definition;
         [SerializeField] private Animator _animator;
@@ -252,6 +252,17 @@ namespace LastDescent.Enemies
         }
 
         /// <inheritdoc/>
+        public string DeathFxId => _definition ? _definition.DeathFx : null;
+
+        // Every machine: the attack's pixelfx where the swing lands (cosmetic).
+        [Rpc(SendTo.ClientsAndHost)]
+        private void StrikeFxRpc(Vector2 center, Vector2 direction)
+        {
+            if (_definition && !string.IsNullOrEmpty(_definition.AttackFx))
+                LastDescent.FX.FXEvents.PixelFx(_definition.AttackFx, center, direction, 0.6f);
+        }
+
+        /// <inheritdoc/>
         public void EndAttack()
         {
             if (IsSpawned) _telegraphing.Value = false;
@@ -310,6 +321,7 @@ namespace LastDescent.Enemies
             }
 
             Vector2 center = pos + dir * (_definition.AttackRange * 0.5f);
+            if (!string.IsNullOrEmpty(_definition.AttackFx)) StrikeFxRpc(center, dir);
             var filter = new ContactFilter2D { useTriggers = true, useLayerMask = true, layerMask = Layers.Players };
             int n = Physics2D.OverlapCircle(center, _definition.MeleeHitRadius, filter, Hits);
             for (int i = 0; i < n; i++)

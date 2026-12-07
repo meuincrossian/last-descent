@@ -45,7 +45,7 @@ namespace LastDescent.EditorTemp
         {
             try
             {
-                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli; // gzip outgrew the CDN 25 MiB file limit
                 PlayerSettings.WebGL.decompressionFallback = true;
                 PlayerSettings.WebGL.dataCaching = true;
                 PlayerSettings.defaultWebScreenWidth = 1280;

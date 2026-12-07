@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Enemy_Goblin_Dagger
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemyDefinition
   _displayName: Goblin Cutthroat
+  _attackFx: claw-swipe
+  _deathFx: 
   _prefab: {fileID: 4841625569070055519, guid: 0c123ea9478e14b5ca7a546b9e826970, type: 3}
   _visualPrefab: {fileID: 910000023, guid: cf2ceb3623dc41c69505e615f56ad788, type: 3}
   _animatorController: {fileID: 9100000, guid: 7a44ef5809ddfd34ab612ac6fd615eb9, type: 2}

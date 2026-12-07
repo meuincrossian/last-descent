@@ -39,6 +39,8 @@ namespace LastDescent.Boss
         public void Impact(Vector2 position, float radius, float shake)
         {
             FXEvents.PixelFxRadius(PixelFxId.GroundSlam, position, radius);
+            // Big hits crack the floor; small ones (charge end) are a heavy landing.
+            FXEvents.PixelFxRadius(radius >= 2.5f ? PixelFxId.Quake : PixelFxId.HeavyLanding, position, Mathf.Max(1.5f, radius));
             var fx = PoolRegistry.Get(_shockwave, position, Quaternion.identity);
             if (fx) fx.Play(position, radius);
             if (shake > 0f) GameEvents.RaiseShake(position, shake);
@@ -82,6 +84,7 @@ namespace LastDescent.Boss
             Burst(position, 6f, Color.white);
             FXEvents.PixelFxRadius(PixelFxId.DarkExplosion, position, 6f);
             FXEvents.PixelFxRadius(PixelFxId.DissolveBurn, position, 2f);
+            FXEvents.PixelFxRadius(PixelFxId.Quake, position, 7f);
             Impact(position, 9f, 1f);
             if (_glow) yield return GlowSpike(4f, seconds * 0.2f);
             if (_glow) _glow.enabled = false;

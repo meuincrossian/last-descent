@@ -121,6 +121,7 @@ namespace LastDescent.Boss
         {
             // Every machine: big FX + shake. Server: gameplay.
             var pos = (Vector2)transform.position + Vector2.up;
+            LastDescent.FX.FXEvents.PixelFxRadius(LastDescent.FX.PixelFxId.Implosion, pos, 2.5f);
             if (_breakFx)
             {
                 var fx = PoolRegistry.Get(_breakFx, pos, Quaternion.identity);

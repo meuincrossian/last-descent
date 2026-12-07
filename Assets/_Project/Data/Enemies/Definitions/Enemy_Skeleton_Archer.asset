@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Enemy_Skeleton_Archer
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemyDefinition
   _displayName: Skeleton Archer
+  _attackFx: 
+  _deathFx: soul-rise
   _prefab: {fileID: 4152783267184528783, guid: 8ed8839a2390a4190a4565aa797ea962, type: 3}
   _visualPrefab: {fileID: 910000023, guid: 26c8eb7aaa8e4b1888cc84b52aba85f9, type: 3}
   _animatorController: {fileID: 9100000, guid: 34a9827023b5d454e85b76f8ab576c45, type: 2}
