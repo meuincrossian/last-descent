@@ -1,4 +1,5 @@
 using LastDescent.Core;
+using LastDescent.FX;
 using PrimeTween;
 using Unity.Netcode;
 using UnityEngine;
@@ -75,6 +76,7 @@ namespace LastDescent.Flow
         {
             ApplyOpened(value);
             if (value && _body) Tween.PunchScale(_body.transform, Vector3.one * 0.2f, 0.3f);
+            if (value) FXEvents.PixelFx(PixelFxId.CollectBurst, transform.position, default, 1.4f);
         }
 
         private void ApplyOpened(bool opened)

@@ -170,7 +170,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.CameraSystem.CameraShaker
   _source: {fileID: 3388244028458776970}
   _listener: {fileID: 1434544804090804273}
-  _maxForce: 0.5
+  _maxForce: 0.6
   _falloffRadius: 16
   _minStrength: 0.02
 --- !u!114 &7353649967369801485

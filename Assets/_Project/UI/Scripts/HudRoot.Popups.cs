@@ -204,7 +204,6 @@ namespace LastDescent.UI
         {
             bool visible = _local && (_local.Role != PlayerRole.None || (_run && _run.Shards.Count > 0)
                 || _pendingShards.Count > 0 || _animatedShard >= 0);
-            _bagImage.enabled = visible && shardBag;
             for (int i = 0; i < _shardImages.Length; i++)
             {
                 bool collected = _run && _run.Shards.Has(i) && _animatedShard != i && !_pendingShards.Contains(i);

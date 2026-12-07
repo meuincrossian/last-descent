@@ -1,4 +1,5 @@
 using LastDescent.Core;
+using LastDescent.FX;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -140,7 +141,11 @@ namespace LastDescent.Player
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void CollectedRpc(NetworkObjectReference by) => OnCollectedFeedback();
+        private void CollectedRpc(NetworkObjectReference by)
+        {
+            FXEvents.PixelFx(PixelFxId.CollectBurst, transform.position);
+            OnCollectedFeedback();
+        }
 
         /// <summary>Every machine: play pickup feedback (sound hook / FX). Default does nothing.</summary>
         protected virtual void OnCollectedFeedback() { }

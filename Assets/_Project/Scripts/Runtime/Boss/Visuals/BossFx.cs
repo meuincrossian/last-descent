@@ -1,5 +1,6 @@
 using System.Collections;
 using LastDescent.Core;
+using LastDescent.FX;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -24,6 +25,7 @@ namespace LastDescent.Boss
         {
             var t = PoolRegistry.Get(_circleTelegraph, center, Quaternion.identity);
             if (t) t.Play(center, radius, seconds);
+            FXEvents.PixelFxRadius(PixelFxId.MagicCircleCast, center, radius);
         }
 
         /// <summary>Red dash lane marker.</summary>
@@ -33,9 +35,10 @@ namespace LastDescent.Boss
             if (t) t.Play(from, to, width, seconds);
         }
 
-        /// <summary>Impact ring + shake.</summary>
+        /// <summary>Impact ring + pixel-art ground slam + shake.</summary>
         public void Impact(Vector2 position, float radius, float shake)
         {
+            FXEvents.PixelFxRadius(PixelFxId.GroundSlam, position, radius);
             var fx = PoolRegistry.Get(_shockwave, position, Quaternion.identity);
             if (fx) fx.Play(position, radius);
             if (shake > 0f) GameEvents.RaiseShake(position, shake);
@@ -54,6 +57,7 @@ namespace LastDescent.Boss
             var fx = PoolRegistry.Get(_shockwave, position, Quaternion.identity);
             if (fx) fx.Play(position, 7f, _roarColor);
             Burst(position, 3f, _roarColor);
+            FXEvents.PixelFxRadius(PixelFxId.DarkExplosion, position, 3f);
             GameEvents.RaiseShake(position, strength);
             if (_glow) StartCoroutine(GlowSpike(2.5f, 0.6f));
         }
@@ -76,6 +80,8 @@ namespace LastDescent.Boss
                 yield return new WaitForSeconds(step);
             }
             Burst(position, 6f, Color.white);
+            FXEvents.PixelFxRadius(PixelFxId.DarkExplosion, position, 6f);
+            FXEvents.PixelFxRadius(PixelFxId.DissolveBurn, position, 2f);
             Impact(position, 9f, 1f);
             if (_glow) yield return GlowSpike(4f, seconds * 0.2f);
             if (_glow) _glow.enabled = false;

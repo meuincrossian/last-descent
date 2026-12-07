@@ -53,7 +53,7 @@ namespace LastDescent.Audio
             var src = TakeSource();
             src.transform.position = new Vector3(position.x, position.y, 0f);
             src.clip = clip;
-            src.volume = cue.PickVolume();
+            src.volume = cue.PickVolume() * PlayerOptions.Sfx;
             src.pitch = cue.PickPitch();
             src.spatialBlend = cue.Spatial ? 1f : 0f;
             src.minDistance = cue.MinDistance;

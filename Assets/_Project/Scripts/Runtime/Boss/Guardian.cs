@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.FX;
 using Unity.Netcode;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -167,6 +168,7 @@ namespace LastDescent.Boss
         private void IntroClientRpc(Vector2 position, float seconds)
         {
             BossEncounter.RaiseIntroStarted(position, seconds);
+            FXEvents.PixelFxRadius(PixelFxId.SummonRise, position, 3f);
             if (_fx) _fx.Roar(position, 0.8f);
             else GameEvents.RaiseShake(position, 0.8f);
             if (_visual) _visual.PlayAttack(Vector2.down);

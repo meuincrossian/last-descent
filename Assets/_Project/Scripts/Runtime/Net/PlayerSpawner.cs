@@ -1,7 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using LastDescent.Bot;
 using LastDescent.Core;
+using LastDescent.Player;
+using LastDescent.Traps;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -9,7 +12,10 @@ namespace LastDescent.Net
 {
     /// <summary>
     /// Server: spawns one player object per connected client at the lobby start point, plus a server-owned
-    /// bot teammate in solo mode. Ends the run with a message if the online partner disconnects mid-run.
+    /// bot teammate in solo mode. If the online partner disconnects mid-run, the run pauses for everyone
+    /// (<see cref="GameTime.SetPaused"/>, synced by a NetworkVariable) and waits (Reconnect Seconds, default 60):
+    /// the next client to join takes the partner's slot and gets their position, role, HP, gold, scrap, weapons,
+    /// grenades and trap slots back, then play resumes. If nobody joins in time the run ends in defeat.
     /// Place one in the game scene (it is an in-scene NetworkObject).
     /// </summary>
     public class PlayerSpawner : NetworkBehaviour
@@ -22,14 +28,26 @@ namespace LastDescent.Net
         [SerializeField] private Transform _spawnPoint;
         [Tooltip("Offset of the second player from the spawn point.")]
         [SerializeField] private Vector2 _secondPlayerOffset = new(1.5f, 0f);
+        [Tooltip("Seconds the paused run waits for a teammate who dropped mid-run to rejoin before it ends in defeat.")]
+        [SerializeField, Min(1f)] private float _reconnectSeconds = 60f;
 
+        private readonly NetworkVariable<bool> _paused = new();
         private readonly List<NetworkObject> _spawned = new();
+        private readonly Dictionary<ulong, NetworkObject> _byClient = new();
+        private readonly Dictionary<PlayerAvatar, bool> _controlBeforePause = new();
+        private PartnerState _lostPartner;
+        private float _reconnectDeadline;
         private NetworkObject _bot;
         private bool _runEnded;
         private RoundPhase _phase = RoundPhase.Lobby;
 
-        /// <summary>Server: raised when the online partner leaves mid-run (the run is over).</summary>
+        /// <summary>Server: raised when the online partner left mid-run and did not rejoin in time (the run is over).</summary>
         public static event Action PartnerLost;
+
+        /// <summary>Server: true while the run is paused, waiting for the partner who dropped mid-run.</summary>
+        public static bool WaitingForPartner { get; private set; }
+        /// <summary>Server: whole seconds left for the partner to rejoin while <see cref="WaitingForPartner"/>.</summary>
+        public static int ReconnectSecondsLeft { get; private set; }
 
         /// <summary>The bot's object while one exists (server).</summary>
         public NetworkObject Bot => _bot;
@@ -37,6 +55,8 @@ namespace LastDescent.Net
         /// <inheritdoc/>
         public override void OnNetworkSpawn()
         {
+            _paused.OnValueChanged += OnPausedChanged;
+            if (_paused.Value) GameTime.SetPaused(true); // joined while paused
             if (!IsServer) return;
             NetworkManager.OnClientConnectedCallback += OnClientConnected;
             NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
@@ -49,6 +69,10 @@ namespace LastDescent.Net
         /// <inheritdoc/>
         public override void OnNetworkDespawn()
         {
+            _paused.OnValueChanged -= OnPausedChanged;
+            if (GameTime.IsPaused) GameTime.SetPaused(false);
+            WaitingForPartner = false;
+            ReconnectSecondsLeft = 0;
             GameEvents.RunEnded -= OnRunEnded;
             GameEvents.PhaseChanged -= OnPhaseChanged;
             if (!NetworkManager) return;
@@ -56,18 +80,28 @@ namespace LastDescent.Net
             NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
         }
 
-        private void OnClientConnected(ulong clientId) => SpawnPlayerFor(clientId);
-
-        private void SpawnPlayerFor(ulong clientId)
+        private void OnClientConnected(ulong clientId)
         {
-            if (!_playerPrefab) { Debug.LogError("[LD] PlayerSpawner has no player prefab.", this); return; }
-            var client = NetworkManager.ConnectedClients.TryGetValue(clientId, out var c) ? c : null;
-            if (client == null || client.PlayerObject) return;
+            if (WaitingForPartner) Rejoin(clientId);
+            else SpawnPlayerFor(clientId);
+        }
 
-            var no = Instantiate(_playerPrefab, NextSpawnPosition(), Quaternion.identity).GetComponent<NetworkObject>();
-            if (!no) { Debug.LogError("[LD] Player prefab has no NetworkObject.", _playerPrefab); return; }
+        private NetworkObject SpawnPlayerFor(ulong clientId) => SpawnPlayerFor(clientId, NextSpawnPosition());
+
+        private NetworkObject SpawnPlayerFor(ulong clientId, Vector3 position)
+        {
+            if (!_playerPrefab) { Debug.LogError("[LD] PlayerSpawner has no player prefab.", this); return null; }
+            var client = NetworkManager.ConnectedClients.TryGetValue(clientId, out var c) ? c : null;
+            if (client == null || client.PlayerObject) return null;
+
+            var no = Instantiate(_playerPrefab, position, Quaternion.identity).GetComponent<NetworkObject>();
+            if (!no) { Debug.LogError("[LD] Player prefab has no NetworkObject.", _playerPrefab); return null; }
+            // Keep the avatar when its owner drops, so its state can still be read; OnClientDisconnected despawns it.
+            no.DontDestroyWithOwner = true;
             no.SpawnAsPlayerObject(clientId, destroyWithScene: true);
             _spawned.Add(no);
+            _byClient[clientId] = no;
+            return no;
         }
 
         private void SpawnBot()
@@ -103,23 +137,159 @@ namespace LastDescent.Net
 
         private void OnClientDisconnected(ulong clientId)
         {
-            if (clientId == NetworkManager.ServerClientId || _runEnded) return;
-            if (SessionService.CurrentMode == NetMode.Solo) return;
+            if (clientId == NetworkManager.ServerClientId || NetworkManager.ShutdownInProgress) return;
+            _byClient.TryGetValue(clientId, out var avatarObject);
+            _byClient.Remove(clientId);
+            var avatar = avatarObject ? avatarObject.GetComponent<PlayerAvatar>() : null;
+            if (avatarObject) StartCoroutine(DespawnNextFrame(avatarObject));
+
+            if (_runEnded || WaitingForPartner || SessionService.CurrentMode == NetMode.Solo) return;
             if (_phase == RoundPhase.Lobby)
             {
                 // Still in the lobby: just free the slot so someone can join again.
                 GameEvents.RaiseNotify("Your partner left the lobby.", 3f);
                 return;
             }
-            // Rule: the run needs both players. If the partner leaves mid-run, end it.
+            // Mid-run: freeze the run and keep the partner's slot open for a while.
+            _lostPartner = avatar ? PartnerState.Capture(avatar) : null;
+            _reconnectDeadline = Time.unscaledTime + _reconnectSeconds;
+            ReconnectSecondsLeft = Mathf.CeilToInt(_reconnectSeconds);
+            WaitingForPartner = true;
+            SetPaused(true, avatar);
+            GameEvents.RaiseNotify("Your teammate disconnected. Waiting for them to reconnect...", 4f);
+        }
+
+        // NGO may still touch the dropped player object during this frame's disconnect handling.
+        private static IEnumerator DespawnNextFrame(NetworkObject no)
+        {
+            yield return null; // frames still run while paused (time scale 0)
+            if (no && no.IsSpawned) no.Despawn(true);
+        }
+
+        private void Update()
+        {
+            if (!IsServer || !WaitingForPartner) return;
+            float left = _reconnectDeadline - Time.unscaledTime;
+            ReconnectSecondsLeft = Mathf.Max(0, Mathf.CeilToInt(left));
+            if (left <= 0f) GiveUpOnPartner();
+        }
+
+        private void Rejoin(ulong clientId)
+        {
+            var no = SpawnPlayerFor(clientId, _lostPartner != null ? _lostPartner.Position : NextSpawnPosition());
+            if (!no) return; // not a real client yet: keep waiting
+            if (_lostPartner != null && no.TryGetComponent(out PlayerAvatar avatar)) _lostPartner.ApplyTo(avatar);
+            _lostPartner = null;
+            WaitingForPartner = false;
+            ReconnectSecondsLeft = 0;
+            SetPaused(false, null);
+            GameEvents.RaiseNotify("Your teammate is back!", 3f);
+        }
+
+        private void GiveUpOnPartner()
+        {
+            // Rule: the run needs both players. The world stays frozen under the defeat screen.
+            _lostPartner = null;
+            WaitingForPartner = false;
+            ReconnectSecondsLeft = 0;
             _runEnded = true;
-            GameEvents.RaiseNotify("Your partner disconnected. The run is over.", 5f);
+            GameEvents.RaiseNotify("Your teammate did not reconnect. The run is over.", 5f);
             PartnerLost?.Invoke();
             GameEvents.RaiseRunEnded(false);
         }
 
+        // Server: pause/resume for everyone and stop the remaining players from acting while paused.
+        private void SetPaused(bool paused, PlayerAvatar leaving)
+        {
+            if (paused)
+            {
+                _controlBeforePause.Clear();
+                foreach (var p in PlayerRegistry.All)
+                {
+                    if (p is not PlayerAvatar a || !a || a == leaving) continue;
+                    _controlBeforePause[a] = a.ControlEnabled;
+                    a.ServerSetControlEnabled(false);
+                }
+            }
+            else
+            {
+                foreach (var kv in _controlBeforePause) if (kv.Key) kv.Key.ServerSetControlEnabled(kv.Value);
+                _controlBeforePause.Clear();
+            }
+            _paused.Value = paused;
+        }
+
+        private void OnPausedChanged(bool previous, bool paused) => GameTime.SetPaused(paused);
+
         private void OnRunEnded(bool victory) => _runEnded = true;
 
         private void OnPhaseChanged(RoundPhase previous, RoundPhase current) => _phase = current;
+
+        /// <summary>What a dropped teammate gets back when they rejoin: place, role, HP, money and gear.</summary>
+        private sealed class PartnerState
+        {
+            public Vector3 Position;
+            private PlayerRole _role;
+            private float _health, _maxHealth;
+            private int _gold, _scrap, _energy, _activeSlot, _grenades;
+            private readonly WeaponDefinition[] _weapons = new WeaponDefinition[WeaponHolder.SlotCount];
+            private readonly int[] _weaponLevels = new int[WeaponHolder.SlotCount];
+            private readonly TrapDefinition[] _traps = new TrapDefinition[TrapPlacer.TrapSlotCount];
+            private bool _hasWeapons, _hasTraps, _hasGrenades;
+
+            public static PartnerState Capture(PlayerAvatar a)
+            {
+                var s = new PartnerState { Position = a.transform.position, _role = a.Role };
+                if (a.Health) { s._health = a.Health.Current; s._maxHealth = a.Health.Max; }
+                if (a.Wallet) { s._gold = a.Wallet.Gold; s._scrap = a.Wallet.Scrap; }
+                if (a.TryGetComponent(out WeaponHolder w))
+                {
+                    s._hasWeapons = true;
+                    s._energy = w.Energy;
+                    s._activeSlot = w.ActiveSlot;
+                    for (int i = 0; i < WeaponHolder.SlotCount; i++)
+                    {
+                        s._weapons[i] = w.GetWeapon(i)?.Definition;
+                        s._weaponLevels[i] = w.UpgradeLevel(i);
+                    }
+                }
+                if (a.TryGetComponent(out TrapPlacer t))
+                {
+                    s._hasTraps = true;
+                    for (int i = 0; i < TrapPlacer.TrapSlotCount; i++) s._traps[i] = t.GetTrap(i);
+                }
+                if (a.TryGetComponent(out GrenadeThrower g)) { s._hasGrenades = true; s._grenades = g.Count; }
+                return s;
+            }
+
+            /// <summary>Server, on the freshly spawned avatar. The role goes first: it grants role loadouts that the
+            /// saved values then overwrite.</summary>
+            public void ApplyTo(PlayerAvatar a)
+            {
+                if (_role != PlayerRole.None) a.ServerAssignRole(_role);
+                if (a.Health && _maxHealth > 0f) a.Health.ServerRestore(_health, _maxHealth);
+                if (a.Wallet)
+                {
+                    a.Wallet.Add(Currency.Gold, _gold - a.Wallet.Gold);
+                    a.Wallet.Add(Currency.Scrap, _scrap - a.Wallet.Scrap);
+                }
+                if (_hasWeapons && a.TryGetComponent(out WeaponHolder w))
+                {
+                    w.ServerSetLoadout(_weapons);
+                    for (int i = 0; i < WeaponHolder.SlotCount; i++)
+                    {
+                        if (_weaponLevels[i] <= 0 || _weapons[i] == null) continue;
+                        w.ServerSelect(i);
+                        for (int l = 0; l < _weaponLevels[i]; l++) w.ServerUpgradeActive();
+                    }
+                    w.ServerSelect(_activeSlot);
+                    w.ServerAddEnergy(_energy - w.Energy);
+                }
+                if (_hasTraps && a.TryGetComponent(out TrapPlacer t))
+                    for (int i = 0; i < TrapPlacer.TrapSlotCount; i++) t.ServerSetTrap(i, _traps[i]);
+                if (_hasGrenades && a.TryGetComponent(out GrenadeThrower g) && _grenades != g.Count)
+                    g.ServerAdd(_grenades - g.Count); // cannot lower a full stack (no API); extra grenades are harmless
+            }
+        }
     }
 }

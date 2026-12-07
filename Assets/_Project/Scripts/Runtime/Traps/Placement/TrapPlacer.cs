@@ -205,6 +205,12 @@ namespace LastDescent.Traps
             return true;
         }
 
+        /// <summary>Server: put <paramref name="trap"/> (or nothing) in slot <paramref name="index"/> (0-based), e.g. to restore a rejoining Defender.</summary>
+        public void ServerSetTrap(int index, TrapDefinition trap)
+        {
+            if (IsServer && index >= 0 && index < TrapSlotCount) SetTrap(index, trap);
+        }
+
         /// <summary>Mana (energy) a placement costs.</summary>
         public int PlaceEnergyCost => _loadout && _loadout.Rules ? _loadout.Rules.PlaceEnergyCost : 0;
 

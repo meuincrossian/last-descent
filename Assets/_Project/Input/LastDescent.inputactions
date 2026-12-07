@@ -415,17 +415,6 @@
                 },
                 {
                     "name": "",
-                    "id": "fceb9d08-e7ea-4796-8339-db4f91880250",
-                    "path": "<Keyboard>/r",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "SwapWeapon",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "0b612f65-7287-4e95-b43a-cc5256ecd517",
                     "path": "<Gamepad>/buttonNorth",
                     "interactions": "",

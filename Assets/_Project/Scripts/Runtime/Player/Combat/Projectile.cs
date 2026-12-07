@@ -1,4 +1,5 @@
 using LastDescent.Core;
+using LastDescent.FX;
 using UnityEngine;
 
 namespace LastDescent.Player
@@ -84,9 +85,14 @@ namespace LastDescent.Player
             _body.linearVelocity = Vector2.zero;
             if (impact)
             {
-                if (_launch.SplashRadius > 0f) Splash();
-                var fx = _launch.SplashRadius > 0f && _splashFx ? _splashFx : _impactFx;
-                if (fx) PoolRegistry.Get(fx, transform.position, Quaternion.identity);
+                bool splash = _launch.SplashRadius > 0f;
+                if (splash) Splash();
+                // Pixel-art impact (explosion sized to the splash radius); the old prefabs are the fallback.
+                bool played = splash
+                    ? FXEvents.PixelFxRadius(PixelFxId.SmallExplosion, transform.position, _launch.SplashRadius)
+                    : FXEvents.PixelFx(PixelFxId.BulletImpact, transform.position, _launch.Direction, 0.8f);
+                var fx = splash && _splashFx ? _splashFx : _impactFx;
+                if (!played && fx) PoolRegistry.Get(fx, transform.position, Quaternion.identity);
             }
             PoolRegistry.Release(gameObject);
         }

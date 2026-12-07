@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.FX;
 using LastDescent.Player;
 using PrimeTween;
 using Unity.Netcode;
@@ -80,6 +81,7 @@ namespace LastDescent.Traps
             TrapRegistry.Register(this, _cells);
             _level.OnValueChanged += OnLevelValueChanged;
             ApplyLevelVisual(Level, false);
+            if (Age < 1f) FXEvents.PixelFx(PixelFxId.Poof, transform.position); // just built (not a late-join sync)
             AnySpawned?.Invoke(this);
         }
 

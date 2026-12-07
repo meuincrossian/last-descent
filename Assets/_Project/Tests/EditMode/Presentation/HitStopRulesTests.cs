@@ -12,7 +12,10 @@ namespace LastDescent.Tests.Presentation
         private static readonly HitStopThresholds T = HitStopThresholds.Default;
 
         [Test]
-        public void SmallHit_NoStop() => Assert.AreEqual(0f, HitStopRules.Duration(T, 5f, 100f, false, false, true));
+        public void SmallHit_ShortStop() => Assert.AreEqual(T.SmallHitSeconds, HitStopRules.Duration(T, 5f, 100f, false, false, true));
+
+        [Test]
+        public void ZeroDamage_NoStop() => Assert.AreEqual(0f, HitStopRules.Duration(T, 0f, 100f, false, false, true));
 
         [Test]
         public void BigHitAndKill_Stop()

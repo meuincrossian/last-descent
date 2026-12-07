@@ -17,26 +17,29 @@ namespace LastDescent.DebugTools
     {
         private const float RefHeight = 900f;
         private const string Intro =
-            "Hai Dungeon Raider bắt đầu ở hành lang trước cổng chia vai. Ai chạy qua cổng trước là Attacker, " +
-            "người còn lại là Defender. Attacker dọn Phòng Vừa, Phòng Khó rồi tới phòng Boss; Defender giữ hành lang " +
-            "phía sau bằng bẫy. Gom đủ 3 Mảnh Ấn là mở được cổng Boss.";
+            "Two Dungeon Raiders start in the corridor before the role gate. Whoever runs through the gate first becomes the Attacker, " +
+            "the other is the Defender. The Attacker clears the Medium Room, the Hard Room, then the Boss room; the Defender holds the corridor " +
+            "behind with traps. Collect all 3 Seal Shards to open the Boss gate.";
         private const string AttackerText =
-            "<b>ATTACKER · NGƯỜI QUA CỔNG TRƯỚC</b>\nKẻ Xung Phong\n\n" +
-            "Giữ chuột trái / Space để đánh, game tự ngắm con gần nhất. 3 ô vũ khí: ô 1 vũ khí thô sơ (miễn phí), " +
-            "ô 2–3 vũ khí xịn tốn năng lượng.\n\n" +
-            "WASD di chuyển · Shift lướt (hồi 4 s)\n1 2 3 chọn vũ khí · R đổi vũ khí · F lựu đạn\nE nhặt / mở rương · H uống máu";
+            "<b>ATTACKER · FIRST THROUGH THE GATE</b>\nThe Vanguard\n\n" +
+            "Hold left mouse / Space to attack; aiming locks onto the nearest enemy. 3 weapon slots: slot 1 is a basic weapon (free), " +
+            "slots 2–3 are stronger weapons that cost energy.\n\n" +
+            "WASD move · Shift dash (4 s cooldown)\n1 2 3 pick weapon · F grenade\nE pick up / open chest · H drink potion";
         private const string DefenderText =
-            "<b>DEFENDER · NGƯỜI Ở LẠI</b>\nNgười Giữ Ải\n\n" +
-            "Giữ hành lang sau lưng Attacker. 3 ô bẫy lấy từ rương thủ hoặc Trader; đặt bẫy trả bằng vàng, mỗi ô có hồi chiêu.\n\n" +
-            "1 vũ khí · 2 3 4 chọn bẫy · chuột trái đặt, chuột phải huỷ\nShift giáp ảo 5 s (hồi 6 s) · T gửi tiếp tế\nE nhặt / mở rương · H uống máu";
+            "<b>DEFENDER · WHO STAYS BEHIND</b>\nThe Warden\n\n" +
+            "Hold the corridor behind the Attacker. 3 trap slots come from the defense chest or the Trader; traps cost gold to place and each slot has a cooldown.\n\n" +
+            "1 weapon · 2 3 4 pick trap · left click place, right click cancel\nShift arcane armor 5 s (6 s cooldown) · T send supplies\nE pick up / open chest · H drink potion";
         private const string Rules =
-            "Luật: một người gục thì cả hai cùng thua. Quái rơi vàng, vàng tự bay về người hạ con quái đó. " +
-            "Cả hai: G chuyển 20 vàng. Esc: menu phòng. Cần bàn phím và chuột.";
+            "Rule: if one player goes down, both lose. Monsters drop gold, which flies to whoever killed them. " +
+            "Both: G gives 20 gold. Esc: room menu. Keyboard and mouse required.";
 
         private static RoomMenu _instance;
 
         /// <summary>True while the UI kit main menu (LastDescent.UI.MainMenu) draws the start screen instead.</summary>
         public static bool StartMenuReplaced { get; set; }
+
+        /// <summary>True while the UI kit in-match screens (LastDescent.UI.MatchScreens) draw the waiting panel and Esc menu instead.</summary>
+        public static bool RoomScreensReplaced { get; set; }
 
         private SessionService _service;
         private string _code = "";
@@ -161,8 +164,8 @@ namespace LastDescent.DebugTools
             Bind(SessionService.Instance);
             RunAutomation();
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && InRoom) _pausePanel = !_pausePanel;
-            if (!InRoom) _pausePanel = false;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && InRoom && !RoomScreensReplaced) _pausePanel = !_pausePanel;
+            if (!InRoom || RoomScreensReplaced) _pausePanel = false;
         }
 
         private void OnDestroy() => Bind(null);
@@ -195,7 +198,7 @@ namespace LastDescent.DebugTools
                 case SessionState.Connecting:
                     if (!StartMenuReplaced) DrawStartMenu(w, h);
                     break;
-                case SessionState.Hosting when PlayerRegistry.All.Count < 2:
+                case SessionState.Hosting when PlayerRegistry.All.Count < 2 && !RoomScreensReplaced:
                     DrawWaiting(w);
                     break;
             }
@@ -228,13 +231,13 @@ namespace LastDescent.DebugTools
 
             GUILayout.BeginVertical(_card);
             GUILayout.Label("<b>CHƠI 2 NGƯỜI · MÃ PIN</b>", _body);
-            GUILayout.Label("Một người tạo phòng rồi gửi mã cho người kia. Cùng mã là chơi chung.", _body);
+            GUILayout.Label("One player creates a room and sends the code to the other. Same code, same game.", _body);
             GUILayout.Space(6f);
 
             GUI.enabled = !_busy && _service.State == SessionState.Offline;
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Tạo phòng mới", _button, GUILayout.Width(220f))) Run(_service.CreateSessionAsync());
-            GUILayout.Label("hoặc nhập mã", _body, GUILayout.Width(120f));
+            if (GUILayout.Button("Create room", _button, GUILayout.Width(220f))) Run(_service.CreateSessionAsync());
+            GUILayout.Label("or enter code", _body, GUILayout.Width(120f));
             GUI.SetNextControlName("code");
             _code = GUILayout.TextField(_code, 12, _field, GUILayout.Width(200f)).ToUpperInvariant();
             bool enter = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Return
@@ -243,20 +246,20 @@ namespace LastDescent.DebugTools
             GUILayout.EndHorizontal();
             GUILayout.Space(6f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Chơi với bot", _button, GUILayout.Width(220f)))
+            if (GUILayout.Button("Play with bot", _button, GUILayout.Width(220f)))
             {
                 _error = "";
                 _service.StartSoloWithBot();
             }
             GUI.enabled = true;
-            if (GUILayout.Button(_showGuide ? "Ẩn hướng dẫn" : "Xem lại hướng dẫn", _button, GUILayout.Width(220f)))
+            if (GUILayout.Button(_showGuide ? "Hide guide" : "Show guide", _button, GUILayout.Width(220f)))
                 _showGuide = !_showGuide;
             GUILayout.EndHorizontal();
 
             string status = _service.State switch
             {
-                SessionState.Initializing => "Đang đăng nhập Unity Services…",
-                SessionState.Connecting => "Đang kết nối phòng…",
+                SessionState.Initializing => "Signing in to Unity Services…",
+                SessionState.Connecting => "Connecting to room…",
                 _ => "",
             };
             if (status.Length > 0) GUILayout.Label(status, _body);
@@ -275,10 +278,10 @@ namespace LastDescent.DebugTools
             GUILayout.BeginArea(new Rect(r.x + 16f, r.y + 10f, r.width - 32f, r.height - 20f));
             GUILayout.Label("Mã phòng:", _body);
             GUILayout.Label(_service.JoinCode, _pin);
-            GUILayout.Label("Gửi mã này cho bạn. Đang chờ người chơi thứ 2… (1/2)", _body);
+            GUILayout.Label("Send this code to your friend. Waiting for player 2… (1/2)", _body);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Sao chép mã", _button, GUILayout.Width(180f))) GUIUtility.systemCopyBuffer = _service.JoinCode;
-            if (GUILayout.Button("Huỷ phòng", _button, GUILayout.Width(180f))) Run(_service.LeaveAsync());
+            if (GUILayout.Button("Close room", _button, GUILayout.Width(180f))) Run(_service.LeaveAsync());
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
@@ -290,10 +293,10 @@ namespace LastDescent.DebugTools
             GUILayout.BeginArea(new Rect(r.x + 20f, r.y + 16f, r.width - 40f, r.height - 32f));
             GUILayout.Label("<b>Menu phòng</b>", _body);
             if (!string.IsNullOrEmpty(_service.JoinCode)) GUILayout.Label($"Mã phòng: <b>{_service.JoinCode}</b>", _body);
-            GUILayout.Label("Game vẫn chạy khi menu mở.", _small);
+            GUILayout.Label("The game keeps running while this menu is open.", _small);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Tiếp tục", _button)) _pausePanel = false;
-            if (GUILayout.Button("Rời phòng", _button)) { _pausePanel = false; Run(_service.LeaveAsync()); }
+            if (GUILayout.Button("Continue", _button)) _pausePanel = false;
+            if (GUILayout.Button("Leave room", _button)) { _pausePanel = false; Run(_service.LeaveAsync()); }
             GUILayout.EndArea();
         }
 

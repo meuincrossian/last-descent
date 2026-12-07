@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LastDescent.Core;
+using LastDescent.FX;
 using UnityEngine;
 
 namespace LastDescent.Player
@@ -41,6 +42,10 @@ namespace LastDescent.Player
         /// <inheritdoc/>
         public override void PlayFeedback(in AttackContext ctx, bool isServer)
         {
+            // Pixel-art swing sized so its reach matches the hit range; the old slash prefab is the fallback.
+            string id = _melee.ArcDegrees >= 200f ? PixelFxId.SpinSlash
+                : _melee.ArcDegrees <= 90f ? PixelFxId.Thrust : PixelFxId.SwordSlash;
+            if (FXEvents.PixelFxRadius(id, ctx.Origin, _melee.Range, ctx.Direction)) return;
             if (!_melee.SlashFx) return;
             float angle = Mathf.Atan2(ctx.Direction.y, ctx.Direction.x) * Mathf.Rad2Deg;
             Vector2 pos = ctx.Origin + Vector2.up * SwingHeight + ctx.Direction * (_melee.Range * 0.5f);

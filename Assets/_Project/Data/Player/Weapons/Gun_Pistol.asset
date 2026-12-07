@@ -23,7 +23,7 @@ MonoBehaviour:
   _fireRate: 2.5
   _energyCost: 1
   _range: 12
-  _knockback: 1
+  _knockback: 1.5
   _critChance: 0.1
   _critMultiplier: 2
   _autoAimRange: 9.6

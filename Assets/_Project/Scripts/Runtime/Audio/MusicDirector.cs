@@ -62,7 +62,7 @@ namespace LastDescent.Audio
             to.clip = clip;
             to.volume = 0f;
             to.Play();
-            _fadeIn = Tween.Custom(0f, volume, Mathf.Max(0.01f, fade), v => to.volume = v, useUnscaledTime: true);
+            _fadeIn = Tween.Custom(0f, volume * PlayerOptions.Music, Mathf.Max(0.01f, fade), v => to.volume = v, useUnscaledTime: true);
         }
 
         private AudioSource CreateSource(string sourceName)

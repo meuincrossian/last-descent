@@ -21,7 +21,7 @@ MonoBehaviour:
   _rollWeight: 1
   _damage: 40
   _radius: 2.2
-  _knockback: 6
+  _knockback: 7
   _throwDistance: 6
   _flightTime: 0.6
   _shakeStrength: 0.6
