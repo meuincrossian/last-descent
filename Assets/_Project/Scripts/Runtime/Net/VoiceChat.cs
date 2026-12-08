@@ -23,12 +23,20 @@ namespace LastDescent.Net
         public bool InChannel { get; private set; }
         /// <summary>Last failure, empty when fine (e.g. the browser blocked the microphone).</summary>
         public string LastError { get; private set; } = string.Empty;
+        /// <summary>True while the player is in an online room (voice is wanted, connected or not).</summary>
+        public bool InRoom => WantedChannel() != null;
         /// <summary>Raised when <see cref="InChannel"/> or <see cref="LastError"/> changes.</summary>
         public event Action StatusChanged;
 
         private string _channel;  // joined (or joining) channel name
         private bool _busy;
         private bool _initialized;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Plugins/WebGL/LdDynCallShim.jslib: restores Module.dynCall_* that Vivox's browser plugin calls back through.
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void LD_InstallDynCallShim();
+#endif
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
@@ -87,7 +95,14 @@ namespace LastDescent.Net
                 _channel = channel;
                 State.Reset(); // a new room starts with the mic off and the headset on
                 // Vivox rides on the Unity Services sign-in that SessionService already made for the room.
-                if (!_initialized) { await VivoxService.Instance.InitializeAsync(); _initialized = true; }
+                if (!_initialized)
+                {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    LD_InstallDynCallShim();
+#endif
+                    await VivoxService.Instance.InitializeAsync();
+                    _initialized = true;
+                }
                 if (!VivoxService.Instance.IsLoggedIn) await VivoxService.Instance.LoginAsync();
                 await VivoxService.Instance.JoinGroupChannelAsync(channel, ChatCapability.AudioOnly);
                 SetStatus(true, string.Empty);
