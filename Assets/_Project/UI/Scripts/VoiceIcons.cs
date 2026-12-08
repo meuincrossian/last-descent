@@ -37,6 +37,7 @@ namespace LastDescent.UI
 
         private Canvas _canvas;
         private Image _micIcon, _headsetIcon, _micSlash, _headsetSlash;
+        private Text _status;
         private VoiceChat _voice;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -61,17 +62,41 @@ namespace LastDescent.UI
             Sprite slash = Draw(SlashArt());
             (_headsetIcon, _headsetSlash) = Button("Headset", Draw(HeadsetArt), slash, -Margin, () => _voice?.ToggleHeadset());
             (_micIcon, _micSlash) = Button("Mic", Draw(MicArt), slash, -Margin - Size - 12, () => _voice?.ToggleMic());
+            _status = StatusLabel();
             _canvas.enabled = false;
         }
 
         private void Update()
         {
             _voice = VoiceChat.Instance;
-            bool show = _voice && _voice.InChannel;
+            // Shown for the whole online room, so a failed or pending connection is visible instead of silent.
+            bool show = _voice && _voice.InRoom;
             if (_canvas.enabled != show) _canvas.enabled = show;
             if (!show) return;
-            Paint(_micIcon, _micSlash, _voice.State.Transmitting);
-            Paint(_headsetIcon, _headsetSlash, _voice.State.HeadsetOn);
+            bool live = _voice.InChannel;
+            Paint(_micIcon, _micSlash, live && _voice.State.Transmitting);
+            Paint(_headsetIcon, _headsetSlash, live && _voice.State.HeadsetOn);
+            string text = live ? (_voice.State.Transmitting ? "V: MIC ON" : "V: MIC OFF")
+                : string.IsNullOrEmpty(_voice.LastError) ? "VOICE CONNECTING - ALLOW THE MIC IF ASKED" : "VOICE OFF - ALLOW THE MIC, THEN RELOAD";
+            if (_status.text != text) _status.text = text;
+            _status.color = live || string.IsNullOrEmpty(_voice.LastError) ? Off : Slash;
+        }
+
+        // Small caption under the two buttons.
+        private Text StatusLabel()
+        {
+            var go = new GameObject("Status", typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(transform, false);
+            var r = (RectTransform)go.transform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 0f);
+            r.anchoredPosition = new Vector2(-Margin, Margin + 12);
+            r.sizeDelta = new Vector2(420, 26);
+            var t = go.GetComponent<Text>();
+            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            t.fontSize = 18;
+            t.alignment = TextAnchor.LowerRight;
+            t.raycastTarget = false;
+            return t;
         }
 
         private static void Paint(Image icon, Image slash, bool on)
