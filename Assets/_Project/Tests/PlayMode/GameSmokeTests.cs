@@ -34,7 +34,7 @@ namespace LastDescent.Tests.PlayMode
         }
 
         [UnityTest, Timeout(180000)]
-        public IEnumerator SoloRun_StartsInCorridor_FirstThroughGateIsAttacker()
+        public IEnumerator SoloRun_StartsAtRound1_FirstThroughGateIsAttacker()
         {
             SceneManager.LoadScene("Assets/_Project/Scenes/Game.unity");
             yield return WaitUntil(() => SessionService.Instance != null, 10f, "SessionService never appeared");
@@ -43,19 +43,20 @@ namespace LastDescent.Tests.PlayMode
             yield return WaitUntil(() => PlayerRegistry.All.Count == 2, 10f, "Expected human + bot players");
             Assert.AreEqual(1, PlayerRegistry.All.Count(p => p.IsBot), "Exactly one bot expected");
 
-            // Prototype start: no lobby/easy room, straight to the role-split corridor. Shard I comes at the gate.
-            yield return WaitUntil(() => RunDirector.Instance && RunDirector.Instance.Phase == RoundPhase.RoleSplit,
-                10f, "Run did not start in the role-split corridor");
-            var human = PlayerRegistry.All.First(p => !p.IsBot);
-            Assert.Less(Mathf.Abs(human.gameObject.transform.position.x - 68f), 6f, "Players should start in corridor 2");
+            // Design-doc start: the lobby, then round 1 in the easy room together; shard I when it is cleared.
+            yield return WaitUntil(() => RunDirector.Instance && RunDirector.Instance.IsSpawned, 10f, "RunDirector missing");
+            Assert.AreEqual(RoundPhase.Lobby, RunDirector.Instance.Phase, "The run should start in the lobby");
             Assert.AreEqual(0, RunDirector.Instance.RoundsCleared, "Nothing is cleared on spawn");
-            Assert.IsFalse(RunDirector.Instance.Shards.Has(0), "Shard I must not be given on spawn");
+            var human = PlayerRegistry.All.First(p => !p.IsBot);
+            TeleportAll(Room2Center);
+            yield return WaitUntil(() => RunDirector.Instance.Phase == RoundPhase.Round1Easy, 10f, "Round 1 did not start in the easy room");
+            yield return ClearUntil(() => RunDirector.Instance.Phase == RoundPhase.RoleSplit, 60f, "Round 1 not cleared");
+            Assert.AreEqual(1, RunDirector.Instance.RoundsCleared);
+            yield return WaitUntil(() => RunDirector.Instance.Shards.Has(0), 10f, "Shard I (Ember) not granted for round 1");
 
             human.ServerTeleport(new Vector2(79f, 33.5f));
             yield return WaitUntil(() => RunDirector.Instance.Phase == RoundPhase.Round2Medium, 10f, "Role split did not happen");
             Assert.AreEqual(PlayerRole.Attacker, human.Role);
-            Assert.AreEqual(1, RunDirector.Instance.RoundsCleared);
-            yield return WaitUntil(() => RunDirector.Instance.Shards.Has(0), 10f, "Shard I (Ember) not granted at the gate");
 
             // The Defender starts with three traps, so keys 2-4 work without opening the chest.
             var defender = PlayerRegistry.All.First(p => p.Role == PlayerRole.Defender);
