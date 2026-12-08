@@ -540,6 +540,26 @@ namespace LastDescent.EditorTools
             Debug.Log("[LD] Integration: enemy and boss FX patched.");
         }
 
+        /// <summary>
+        /// Vivox connection settings for builds (Server / Domain / Token Issuer from Dashboard > Vivox > Credentials,
+        /// production). The Editor normally fetches them when its Vivox settings page opens; batchmode builds never do.
+        /// Not secrets: players sign in through Unity Authentication, so no token key is stored.
+        /// </summary>
+        [MenuItem("LastDescent/Integration/Set Vivox Credentials")]
+        public static void SetVivoxCredentials()
+        {
+            var type = System.Type.GetType("Unity.Services.Vivox.Editor.VivoxSettings, Unity.Services.Vivox.Editor");
+            var instance = type?.GetProperty("Instance", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public)?.GetValue(null);
+            if (instance == null) { Debug.LogError("[LD] Vivox settings not found (is com.unity.services.vivox installed?)."); return; }
+            void SetValue(string name, object value) => type.GetProperty(name)?.SetValue(instance, value);
+            SetValue("Server", "https://unity.vivox.com/appconfig/18968-lastd-51804");
+            SetValue("Domain", "mtu1xp.vivox.com");
+            SetValue("TokenIssuer", "18968-lastd-51804");
+            SetValue("IsTestMode", false);
+            type.GetMethod("Save")?.Invoke(instance, null);
+            Debug.Log("[LD] Integration: Vivox credentials set.");
+        }
+
         private static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
 
         private static IEnumerable<string> Find(string filter, string folder) =>

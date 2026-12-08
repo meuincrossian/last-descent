@@ -16,7 +16,8 @@
         "PrimeTween.Runtime",
         "Unity.Services.Core",
         "Unity.Services.Authentication",
-        "Unity.Services.Multiplayer"
+        "Unity.Services.Multiplayer",
+        "Unity.Services.Vivox"
     ],
     "autoReferenced": true,
     "allowUnsafeCode": false
