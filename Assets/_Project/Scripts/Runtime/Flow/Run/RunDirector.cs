@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using AncientDungeon;
 using LastDescent.Core;
+using LastDescent.FX;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -278,6 +279,8 @@ namespace LastDescent.Flow
         private IEnumerator Round1Won()
         {
             _roundsCleared.Value = 1;
+            int gold = AwardRoundClearGold();
+            if (gold > 0) NotifyRpc($"Round 1 cleared! +{gold} gold each.", 2f);
             _busy = true;
             _shards.ServerReveal(ShardRules.Ember, _map.PillarPosition(EasyRoom));
             yield return new WaitForSeconds(Tune(t => t.ShardGlowSeconds, 1f) + ShardPickupVisual.FlySeconds + 0.4f);
@@ -387,13 +390,16 @@ namespace LastDescent.Flow
         {
             _roundsCleared.Value = 2;
             _room3Cleared = true;
+            int gold = AwardRoundClearGold();
             _shards.ServerReveal(ShardRules.Arcane, _map.PillarPosition(MediumRoom));
             StopPillar(EasyRoom, true);
             Corridor2Defended();
             SetDoor(_map.Door(3, Exit), false);
             SetDoor(_map.Door(3, Entrance), false);
             _guideStep.Value = GuideStep.AttackerToRoom4;
-            NotifyRpc("Chamber cleared. Shard II is yours. The Knight presses on.", 3f);
+            NotifyRpc(gold > 0
+                ? $"Chamber cleared. Shard II is yours. +{gold} gold each. The Knight presses on."
+                : "Chamber cleared. Shard II is yours. The Knight presses on.", 3f);
         }
 
         // Round 3 ──────────────────────────────────────────────
@@ -461,6 +467,8 @@ namespace LastDescent.Flow
             _roundsCleared.Value = 3;
             _busy = true;
             _room4Cleared = true;
+            int gold = AwardRoundClearGold();
+            if (gold > 0) NotifyRpc($"Round 3 cleared! +{gold} gold each.", 2f);
             _shards.ServerReveal(ShardRules.Crimson, _map.PillarPosition(HardRoom));
             // Same rule as Shard II: the shard stops the Defender's corridor fight, so the reunion starts clean.
             if (_corridor3Started) StopPillar(MediumRoom, true);
@@ -743,6 +751,27 @@ namespace LastDescent.Flow
 
         [Rpc(SendTo.ClientsAndHost)]
         private void NotifyRpc(string text, float seconds) => GameEvents.RaiseNotify(text, seconds);
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void GoldFloatRpc(Vector2 position, int gold) =>
+            FXEvents.FloatText(position + Vector2.up * 1.2f, $"+{gold} gold", new Color(1f, 0.84f, 0.25f));
+
+        /// <summary>
+        /// Server: every player gets <see cref="FlowTuning.RoundClearGold"/> (default 40) in their Wallet when a round
+        /// (easy, medium, hard room) is cleared, with a floating "+N gold" over each. Returns the amount (0 = none).
+        /// </summary>
+        private int AwardRoundClearGold()
+        {
+            int gold = _tuning ? _tuning.RoundClearGold : 40;
+            if (!IsServer || gold <= 0) return 0;
+            foreach (var p in PlayerRegistry.All)
+            {
+                if (p == null || !p.Wallet) continue;
+                p.Wallet.Add(Currency.Gold, gold);
+                GoldFloatRpc(Pos(p), gold);
+            }
+            return gold;
+        }
 
         [Rpc(SendTo.ClientsAndHost)]
         private void ShakeRpc(Vector2 position, float strength) => GameEvents.RaiseShake(position, strength);

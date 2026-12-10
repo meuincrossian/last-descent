@@ -6,15 +6,43 @@ using UnityEngine;
 
 namespace LastDescent.Flow
 {
+    /// <summary>One revive update as seen on every machine (<see cref="SurvivalSystem.ClientReviveStatus"/>).</summary>
+    public readonly struct ReviveStatus
+    {
+        /// <summary>The downed player.</summary>
+        public readonly GameObject Downed;
+        /// <summary>The partner currently reviving, or null when the revive stopped.</summary>
+        public readonly GameObject Reviver;
+        /// <summary>-1 = stopped/cancelled, 0..1 = running, 1 = revived.</summary>
+        public readonly float Progress;
+        /// <summary>Seconds still needed (0 when not running).</summary>
+        public readonly float SecondsLeft;
+
+        /// <summary>Create a status.</summary>
+        public ReviveStatus(GameObject downed, GameObject reviver, float progress, float secondsLeft)
+        {
+            Downed = downed; Reviver = reviver; Progress = progress; SecondsLeft = secondsLeft;
+        }
+
+        /// <summary>True while a revive is running.</summary>
+        public bool IsRunning => Reviver && Progress >= 0f && Progress < 1f;
+    }
+
     /// <summary>
     /// Server-side lose/revive rules (<see cref="SurvivalRules"/>). Normal rooms: any player death fails the run.
-    /// Boss room: the player is downed; the partner revives by standing next to them for
-    /// <see cref="FlowTuning.ReviveSeconds"/> (the reviver is locked in place and can still be hit);
-    /// the revived player loses part of their max HP. Everyone down = Defeat.
+    /// Boss room: the player is downed; a living partner revives them automatically by staying within
+    /// <see cref="FlowTuning.ReviveRadius"/> for <see cref="FlowTuning.ReviveSeconds"/>. The reviver is NOT locked:
+    /// they can walk and fight while reviving; stepping out of the radius resets progress to 0. The reviver may
+    /// cancel (<see cref="RequestCancelRevive"/>, Q / CANCEL button): progress resets and the revive does not restart
+    /// until they step out of the radius and back in. Progress is broadcast to every machine
+    /// (<see cref="ClientReviveStatus"/>, <see cref="GameEvents.ReviveProgress"/>) about 10 times a second.
+    /// The revived player loses part of their max HP. Everyone down = Defeat.
     /// </summary>
     public class SurvivalSystem : NetworkBehaviour
     {
         [SerializeField] private FlowTuning _tuning;
+
+        private static SurvivalSystem _spawned;
 
         private readonly Dictionary<IPlayerAvatar, Action<Health>> _deathHandlers = new();
         private readonly Dictionary<IPlayerAvatar, ReviveTimer> _downed = new();
@@ -26,12 +54,28 @@ namespace LastDescent.Flow
         /// <summary>Provides the current phase (set by the director).</summary>
         public Func<RoundPhase> PhaseProvider { get; set; }
 
+        /// <summary>
+        /// Every machine: a revive started, progressed, finished or stopped (see <see cref="ReviveStatus"/>).
+        /// Raised from an RPC, so it also fires on the host. Used by the revive countdown UI.
+        /// </summary>
+        public static event Action<ReviveStatus> ClientReviveStatus;
+
         /// <summary>Number of downed players.</summary>
         public int DownedCount => _downed.Count;
+
+        /// <summary>
+        /// Any machine: the local (human) player gives up the revive they are running. The server resets that
+        /// revive and blocks it until the reviver steps out of the radius. No effect if they are not reviving.
+        /// </summary>
+        public static void RequestCancelRevive()
+        {
+            if (_spawned && _spawned.IsSpawned) _spawned.CancelReviveRpc();
+        }
 
         /// <inheritdoc/>
         public override void OnNetworkSpawn()
         {
+            _spawned = this;
             if (!IsServer) return;
             foreach (var p in PlayerRegistry.All) Track(p);
             PlayerRegistry.Added += Track;
@@ -41,6 +85,7 @@ namespace LastDescent.Flow
         /// <inheritdoc/>
         public override void OnNetworkDespawn()
         {
+            if (_spawned == this) _spawned = null;
             if (!IsServer) return;
             PlayerRegistry.Added -= Track;
             PlayerRegistry.Removed -= Untrack;
@@ -60,11 +105,13 @@ namespace LastDescent.Flow
             if (p == null) return;
             if (_deathHandlers.TryGetValue(p, out var h) && p.Health) p.Health.Died -= h;
             _deathHandlers.Remove(p);
+            if (_reviverOf.Remove(p)) SendStopped(p);
             _downed.Remove(p);
-            _reviverOf.Remove(p);
+            StopRevivesBy(p);
         }
 
         private RoundPhase Phase => PhaseProvider?.Invoke() ?? RoundPhase.Lobby;
+        private float Radius => _tuning ? _tuning.ReviveRadius : 2f;
 
         private void OnPlayerDied(IPlayerAvatar p)
         {
@@ -76,9 +123,9 @@ namespace LastDescent.Flow
                     ServerTeamFailed?.Invoke("A raider has fallen.");
                     break;
                 case DeathOutcome.Downed:
-                    CancelReviveBy(p);
+                    StopRevivesBy(p);
                     _downed[p] = new ReviveTimer(_tuning ? _tuning.ReviveSeconds : 5f);
-                    p.ServerSetControlEnabled(false);
+                    p.ServerSetControlEnabled(false); // the DOWNED player is locked; the reviver never is
                     DownedRpc(Ref(p));
                     if (SurvivalRules.IsTeamWiped(PlayerRegistry.All.Count, _downed.Count))
                     {
@@ -93,7 +140,7 @@ namespace LastDescent.Flow
         {
             if (!IsServer || _downed.Count == 0) return;
             if (!PhaseTable.AllowsRevive(Phase)) return;
-            float radius = _tuning ? _tuning.ReviveRadius : 1.5f;
+            float radius = Radius;
             bool send = Time.time >= _nextProgressSend;
             if (send) _nextProgressSend = Time.time + 0.1f;
 
@@ -101,41 +148,46 @@ namespace LastDescent.Flow
             {
                 var timer = _downed[downed];
                 var reviver = FindReviver(downed, radius);
+                _reviverOf.TryGetValue(downed, out var previous);
                 var state = timer.Tick(Time.deltaTime, reviver != null);
 
-                if (state == ReviveState.Reviving && !_reviverOf.ContainsKey(downed))
+                switch (state)
                 {
-                    _reviverOf[downed] = reviver;
-                    reviver.ServerSetControlEnabled(false); // "stand and tank: can only revive"
-                }
-                if (state == ReviveState.Cancelled)
-                {
-                    ReleaseReviver(downed);
-                    ProgressRpc(Ref(downed), -1f);
-                }
-                else if (state == ReviveState.Reviving && send)
-                {
-                    ProgressRpc(Ref(downed), timer.Progress);
-                }
-                else if (state == ReviveState.Completed)
-                {
-                    Revive(downed);
+                    case ReviveState.Reviving:
+                        _reviverOf[downed] = reviver;
+                        if (send || previous != reviver) SendStatus(downed, reviver, timer.Progress, timer.SecondsLeft);
+                        break;
+                    case ReviveState.Completed:
+                        Revive(downed);
+                        break;
+                    default: // Idle (nobody in range, or blocked after a cancel) / Cancelled (left the radius)
+                        if (_reviverOf.Remove(downed) || state == ReviveState.Cancelled) SendStopped(downed);
+                        break;
                 }
             }
         }
 
+        /// <summary>A living, non-downed partner within <paramref name="radius"/>; the current reviver wins ties.</summary>
         private IPlayerAvatar FindReviver(IPlayerAvatar downed, float radius)
         {
-            if (_reviverOf.TryGetValue(downed, out var current))
-                return current?.Health && current.Health.IsAlive ? current : null;
             Vector2 at = downed.gameObject.transform.position;
+            if (_reviverOf.TryGetValue(downed, out var current) && CanRevive(current, downed, at, radius)) return current;
+            IPlayerAvatar best = null; float bestD = float.MaxValue;
             foreach (var p in PlayerRegistry.All)
             {
-                if (p == downed || _downed.ContainsKey(p) || _reviverOf.ContainsValue(p)) continue;
-                if (!p.Health || !p.Health.IsAlive) continue;
-                if (Vector2.Distance(p.gameObject.transform.position, at) <= radius) return p;
+                if (!CanRevive(p, downed, at, radius)) continue;
+                float d = Vector2.Distance(p.gameObject.transform.position, at);
+                if (d < bestD) { bestD = d; best = p; }
             }
-            return null;
+            return best;
+        }
+
+        private bool CanRevive(IPlayerAvatar p, IPlayerAvatar downed, Vector2 at, float radius)
+        {
+            if (p == null || p == downed || _downed.ContainsKey(p) || !p.gameObject) return false;
+            if (!p.Health || !p.Health.IsAlive) return false;
+            foreach (var kv in _reviverOf) if (kv.Value == p && kv.Key != downed) return false; // busy with someone else
+            return Vector2.Distance(p.gameObject.transform.position, at) <= radius;
         }
 
         private void Revive(IPlayerAvatar downed)
@@ -144,22 +196,35 @@ namespace LastDescent.Flow
             float penalty = _tuning ? _tuning.ReviveMaxHealthPenalty : 0.2f;
             downed.Health.Revive(fraction, penalty);
             downed.ServerSetControlEnabled(true);
-            ReleaseReviver(downed);
-            _downed.Remove(downed);
-            ProgressRpc(Ref(downed), 1f);
-        }
-
-        private void ReleaseReviver(IPlayerAvatar downed)
-        {
-            if (!_reviverOf.TryGetValue(downed, out var reviver)) return;
             _reviverOf.Remove(downed);
-            if (reviver?.Health && reviver.Health.IsAlive) reviver.ServerSetControlEnabled(true);
+            _downed.Remove(downed);
+            SendStatus(downed, null, 1f, 0f);
         }
 
-        private void CancelReviveBy(IPlayerAvatar reviver)
+        /// <summary>Server: <paramref name="reviver"/> went down/left; stop whatever revive they were running.</summary>
+        private void StopRevivesBy(IPlayerAvatar reviver)
         {
             foreach (var kv in new List<KeyValuePair<IPlayerAvatar, IPlayerAvatar>>(_reviverOf))
-                if (kv.Value == reviver) { _reviverOf.Remove(kv.Key); _downed[kv.Key].Reset(); ProgressRpc(Ref(kv.Key), -1f); }
+            {
+                if (kv.Value != reviver) continue;
+                _reviverOf.Remove(kv.Key);
+                if (_downed.TryGetValue(kv.Key, out var timer)) timer.Reset();
+                SendStopped(kv.Key);
+            }
+        }
+
+        /// <summary>Server: the human player of <paramref name="clientId"/> gives up their running revive.</summary>
+        private void ServerCancelRevive(ulong clientId)
+        {
+            foreach (var kv in new List<KeyValuePair<IPlayerAvatar, IPlayerAvatar>>(_reviverOf))
+            {
+                var reviver = kv.Value;
+                if (reviver == null || reviver.IsBot || reviver.OwnerClientId != clientId) continue;
+                _reviverOf.Remove(kv.Key);
+                if (_downed.TryGetValue(kv.Key, out var timer)) timer.Cancel();
+                SendStopped(kv.Key);
+                Debug.Log($"[Flow] Revive of {kv.Key.gameObject.name} cancelled by {reviver.gameObject.name}; step out of range to retry.", this);
+            }
         }
 
         /// <summary>Server: revive everyone still down at full health (boss beaten), no penalty.</summary>
@@ -170,9 +235,17 @@ namespace LastDescent.Flow
             {
                 p.Health.Revive(1f, 0f);
                 p.ServerSetControlEnabled(true);
-                ReleaseReviver(p);
+                if (_reviverOf.Remove(p)) SendStatus(p, null, 1f, 0f);
             }
             _downed.Clear();
+        }
+
+        private void SendStopped(IPlayerAvatar downed) => SendStatus(downed, null, -1f, 0f);
+
+        private void SendStatus(IPlayerAvatar downed, IPlayerAvatar reviver, float progress, float secondsLeft)
+        {
+            if (downed == null || !downed.gameObject) return;
+            ReviveStatusRpc(Ref(downed), reviver != null && reviver.gameObject ? Ref(reviver) : default, progress, secondsLeft);
         }
 
         private static NetworkObjectReference Ref(IPlayerAvatar p) =>
@@ -185,9 +258,15 @@ namespace LastDescent.Flow
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void ProgressRpc(NetworkObjectReference player, float progress)
+        private void ReviveStatusRpc(NetworkObjectReference downed, NetworkObjectReference reviver, float progress, float secondsLeft)
         {
-            if (player.TryGet(out var no)) GameEvents.RaiseReviveProgress(no.gameObject, progress);
+            if (!downed.TryGet(out var no)) return;
+            GameObject reviverObject = reviver.TryGet(out var r) ? r.gameObject : null;
+            GameEvents.RaiseReviveProgress(no.gameObject, progress);
+            ClientReviveStatus?.Invoke(new ReviveStatus(no.gameObject, reviverObject, progress, secondsLeft));
         }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void CancelReviveRpc(RpcParams rpcParams = default) => ServerCancelRevive(rpcParams.Receive.SenderClientId);
     }
 }

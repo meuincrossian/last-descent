@@ -39,7 +39,7 @@ namespace LastDescent.Bot
         private int _slotIndex;
 
         private RoundPhase _phase = RoundPhase.Lobby;
-        private float _spawnTime, _nextThink, _nextPotion, _nextDodge, _nextBuild, _nextInteract;
+        private float _spawnTime, _nextThink, _nextPotion, _nextDodge, _nextBuild, _nextInteract, _nextSticky, _nextNet;
         private Vector2? _goal;
         private float _goalStop;
         private Vector2 _manualMove;
@@ -272,7 +272,28 @@ namespace LastDescent.Bot
             Aim(t);
             // Pylons and the boss are big: their colliders reach well past their pivot.
             float reach = AttackRange + (structure ? 1f : 0f);
-            _intent.SetFire(Vector2.Distance(Pos, t) <= reach);
+            float distance = Vector2.Distance(Pos, t);
+            _intent.SetFire(distance <= reach);
+            if (structure && IsDefender) UseGadgets(distance);
+        }
+
+        // Boss fight, Defender: sticky bomb on the target now and then, slow net when the boss is close.
+        private void UseGadgets(float distance)
+        {
+            if (distance > 6f) return;
+            if (Time.time >= _nextNet && _senses.Boss && Vector2.Distance(Pos, _senses.Boss.transform.position) < 4f)
+            {
+                _nextNet = Time.time + 12f;
+                _intent.SelectSlot(4);
+                _intent.PressPrimary();
+                return;
+            }
+            if (Time.time >= _nextSticky)
+            {
+                _nextSticky = Time.time + 5f;
+                _intent.SelectSlot(3);
+                _intent.PressPrimary();
+            }
         }
 
         // ---------------------------------------------------------------- reflexes

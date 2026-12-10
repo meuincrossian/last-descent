@@ -12,9 +12,9 @@ namespace LastDescent.UI
 {
     public sealed partial class HudRoot
     {
-        private readonly Dictionary<Enemy, EnemyBar> _enemyBars = new();
+        private readonly Dictionary<Component, EnemyBar> _enemyBars = new();
         private readonly Stack<EnemyBar> _barPool = new();
-        private readonly List<Enemy> _retired = new();
+        private readonly List<Component> _retired = new();
         private readonly List<Image> _mapMarkers = new();
         private RectTransform _map;
         private Image _localDot, _partnerDot;
@@ -54,13 +54,23 @@ namespace LastDescent.UI
                 if (!_enemyBars.ContainsKey(enemy))
                 {
                     var bar = _barPool.Count > 0 ? _barPool.Pop() : MakeEnemyBar();
-                    bar.Bind(enemy);
+                    bar.Bind(enemy, enemy.Health, false);
                     _enemyBars.Add(enemy, bar);
                 }
             }
 
+            // Boss pylons: a bar that is always visible while the pylon stands, so players see it can be broken.
+            foreach (var pylon in FindObjectsByType<ArmorPylon>())
+            {
+                if (!pylon.IsSpawned || !pylon.IsActive || !pylon.Health || !pylon.Health.IsAlive) continue;
+                if (_enemyBars.ContainsKey(pylon)) continue;
+                var bar = _barPool.Count > 0 ? _barPool.Pop() : MakeEnemyBar();
+                bar.Bind(pylon, pylon.Health, true);
+                _enemyBars.Add(pylon, bar);
+            }
+
             foreach (var pair in _enemyBars)
-                if (!pair.Key || !pair.Key.IsSpawned || !pair.Key.Health || !pair.Key.Health.IsAlive)
+                if (!pair.Key || !pair.Value.Alive || (pair.Key is ArmorPylon p && !p.IsActive))
                     _retired.Add(pair.Key);
             foreach (var enemy in _retired)
             {
@@ -210,9 +220,12 @@ namespace LastDescent.UI
         private sealed class EnemyBar
         {
             private readonly SpriteRenderer _track, _fill;
-            private Enemy _enemy;
+            private Component _owner;
             private Health _health;
             private float _width, _height;
+            private bool _always;
+
+            internal bool Alive => _owner && _health && _health.IsSpawned && _health.IsAlive;
 
             internal EnemyBar(SpriteRenderer track, SpriteRenderer fill)
             {
@@ -220,13 +233,15 @@ namespace LastDescent.UI
                 _fill = fill;
             }
 
-            internal void Bind(Enemy enemy)
+            internal void Bind(Component owner, Health health, bool always)
             {
-                _enemy = enemy;
-                _health = enemy.Health;
-                var body = enemy.GetComponent<Collider2D>();
+                _owner = owner;
+                _health = health;
+                _always = always;
+                var body = owner.GetComponent<Collider2D>();
                 _width = body ? Mathf.Max(.45f, body.bounds.size.x) : .65f;
                 _height = body ? body.bounds.extents.y + .28f : .65f;
+                if (always) { _width = Mathf.Max(_width, 1.4f); _height = Mathf.Max(_height, 2.6f); }
                 _track.transform.localScale = new Vector3(_width, .085f, 1);
                 _health.Changed += Refresh;
                 Refresh(_health.Current, _health.Max);
@@ -235,14 +250,14 @@ namespace LastDescent.UI
 
             internal void Follow()
             {
-                if (_enemy && _track.enabled)
-                    _track.transform.position = _enemy.transform.position + Vector3.up * _height;
+                if (_owner && _track.enabled)
+                    _track.transform.position = _owner.transform.position + Vector3.up * _height;
             }
 
             internal void Unbind()
             {
                 if (_health) _health.Changed -= Refresh;
-                _enemy = null;
+                _owner = null;
                 _health = null;
                 _track.enabled = _fill.enabled = false;
             }
@@ -250,7 +265,7 @@ namespace LastDescent.UI
             private void Refresh(float current, float max)
             {
                 float fraction = max > 0 ? Mathf.Clamp01(current / max) : 0;
-                _track.enabled = _fill.enabled = fraction > 0 && fraction < 1;
+                _track.enabled = _fill.enabled = fraction > 0 && (fraction < 1 || _always);
                 _fill.transform.localScale = new Vector3(fraction, .65f, 1);
                 _fill.transform.localPosition = new Vector3((fraction - 1) * .5f, 0, 0);
             }

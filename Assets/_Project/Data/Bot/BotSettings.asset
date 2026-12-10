@@ -32,7 +32,7 @@ MonoBehaviour:
   DodgeCooldown: 1.5
   MinScrapToBuild: 10
   BuildInterval: 1.5
-  TrapSlots: 020000000300000004000000i
+  TrapSlots: 02000000i
   CellSize: 1
   GridOrigin: {x: 0, y: 0}
   TrapSpacing: 2

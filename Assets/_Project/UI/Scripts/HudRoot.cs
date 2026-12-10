@@ -40,6 +40,7 @@ namespace LastDescent.UI
         private PlayerInputReader _input;
         private WeaponHolder _weapons;
         private TrapPlacer _traps;
+        private GrenadeThrower _thrower;
         private Interactor _interactor;
         private Wallet _wallet;
         private PlayerMotor _motor;
@@ -49,7 +50,8 @@ namespace LastDescent.UI
         private RoundPhase _phase;
         private string _potionBinding;
         private TextMeshProUGUI _gold, _prompt, _resourceText, _resourceValue, _objective, _notice;
-        private Meter _energyMeter, _coreMeter;
+        private Meter _energyMeter, _coreMeter, _manaMeter;
+        private TextMeshProUGUI _manaLabel;
         private string _resourceTitle;
         private float _resourceAmount, _resourceMax;
         private RectTransform _equipment;
@@ -220,6 +222,9 @@ namespace LastDescent.UI
             // UI kit: ENERGY sits over the Attacker's weapon group, REMAINING over the Defender's traps.
             _energyMeter = new Meter(_dynamic, "Energy", Bottom, 42, 122, 350, 12, new Color32(148,64,221,255), true);
             _coreMeter = new Meter(_dynamic, "Seal Core", Bottom, 132, 122, 380, 12, new Color32(230,164,91,255), true);
+            // The Defender's mana (traps, sticky bomb, slow net) sits left of the bar so it shows next to the core.
+            _manaMeter = new Meter(_dynamic, "Mana", Bottom, -470, 122, 220, 12, new Color32(148,64,221,255), true);
+            _manaLabel = Label(_dynamic, font, "Mana Value", Bottom, -470, 142, 220, 14, 12, TextAlignmentOptions.Center);
             _resourceText = Label(_dynamic, font, "Resource Title", Bottom, 0, 142, 200, 14, 12,
                 TextAlignmentOptions.Left);
             _resourceValue = Label(_dynamic, font, "Resource Value", Bottom, 0, 142, 120, 14, 12,
@@ -329,6 +334,11 @@ namespace LastDescent.UI
                 _traps.ActionResult -= TrapResult;
                 _traps.TrapsChanged -= TrapsChanged;
             }
+            if (_thrower)
+            {
+                _thrower.SelectionChanged -= ThrowableSelected;
+                _thrower.CountChanged -= ThrowableCount;
+            }
             if (_interactor) _interactor.PromptChanged -= SetPrompt;
             HudPlayerRow.Stop(ref _goldTween);
             ResetPopups();
@@ -338,6 +348,7 @@ namespace LastDescent.UI
             _input = avatar ? avatar.GetComponent<PlayerInputReader>() : null;
             _weapons = avatar ? avatar.GetComponent<WeaponHolder>() : null;
             _traps = avatar ? avatar.GetComponent<TrapPlacer>() : null;
+            _thrower = avatar ? avatar.GetComponent<GrenadeThrower>() : null;
             _interactor = avatar ? avatar.GetComponent<Interactor>() : null;
             _wallet = avatar ? avatar.Wallet : null;
             _motor = avatar ? avatar.GetComponent<PlayerMotor>() : null;
@@ -370,6 +381,11 @@ namespace LastDescent.UI
                 _traps.PlacementValidityChanged += PlacementChanged;
                 _traps.ActionResult += TrapResult;
                 _traps.TrapsChanged += TrapsChanged;
+            }
+            if (_thrower)
+            {
+                _thrower.SelectionChanged += ThrowableSelected;
+                _thrower.CountChanged += ThrowableCount;
             }
             if (_interactor) _interactor.PromptChanged += SetPrompt;
 
@@ -536,10 +552,23 @@ namespace LastDescent.UI
             else RefreshEquipment();
         }
 
+        private void ThrowableSelected(GrenadeThrower.Throwable t) => RefreshEquipment();
+        private void ThrowableCount(int count, int max) => RefreshEquipment();
+
+        // Number bar after the weapons: Attacker [3] bomb; Defender [2] trap, [3] sticky bomb, [4] slow net.
+        private int ExtraCount()
+        {
+            if (!_local) return 0;
+            if (_local.Role == PlayerRole.Attacker) return _thrower ? 1 : 0;
+            if (_local.Role == PlayerRole.Defender) return (_traps ? 1 : 0) + (_thrower ? 2 : 0);
+            return 0;
+        }
+
         private int WeaponCount()
         {
             if (!_weapons || !_local) return 0;
-            if (_local.Role == PlayerRole.Attacker) return WeaponHolder.SlotCount;
+            if (_local.Role == PlayerRole.Attacker) return WeaponHolder.AttackerWeaponSlots;
+            if (_local.Role == PlayerRole.Defender) return 1;
             for (int i = WeaponHolder.SlotCount - 1; i > 0; i--)
                 if (_weapons.GetWeapon(i) != null) return i + 1;
             return 1;
@@ -599,21 +628,23 @@ namespace LastDescent.UI
 
         private void TrapsChanged()
         {
-            if (_local && _local.Role == PlayerRole.Defender && _slots.Count != 1 + _visibleWeaponCount + TrapPlacer.TrapSlotCount)
+            if (_local && _slots.Count != 1 + _visibleWeaponCount + ExtraCount())
                 BuildEquipment();
             else RefreshEquipment();
         }
 
-        // Per-slot placement cooldown, shown like the skill cooldown.
+        // Defender: trap / sticky bomb / slow net cooldowns, shown like the skill cooldown.
         private void RefreshTrapCooldowns()
         {
             if (!_traps || !_local || _local.Role != PlayerRole.Defender) return;
-            for (int t = 0; t < TrapPlacer.TrapSlotCount; t++)
+            for (int t = 0; t < 3; t++)
             {
                 int i = 1 + _visibleWeaponCount + t;
                 if (i >= _slots.Count) return;
                 var slot = _slots[i];
-                float remaining = _traps.CooldownRemaining(t), duration = _traps.CooldownDuration(t);
+                var kind = t == 1 ? GrenadeThrower.Throwable.StickyBomb : GrenadeThrower.Throwable.SlowNet;
+                float remaining = t == 0 ? _traps.CooldownRemaining(_traps.CurrentTrapIndex) : _thrower ? _thrower.CooldownRemaining(kind) : 0f;
+                float duration = t == 0 ? _traps.CooldownDuration(_traps.CurrentTrapIndex) : _thrower ? _thrower.CooldownDuration(kind) : 0f;
                 bool cooling = duration > 0f && remaining > 0f;
                 slot.Cooldown.enabled = cooling && reviveRing;
                 if (cooling) slot.Cooldown.fillAmount = Mathf.Ceil(remaining / duration * 48) / 48;
@@ -631,7 +662,7 @@ namespace LastDescent.UI
             }
             _slots.Clear();
             var role = _local.Role;
-            int trapCount = role == PlayerRole.Defender && _traps ? TrapPlacer.TrapSlotCount : 0;
+            int trapCount = ExtraCount();
             int weaponCount = _visibleWeaponCount = WeaponCount();
             int count = 1 + weaponCount + trapCount;
             float[] left = SlotLefts(role, weaponCount, trapCount);
@@ -692,25 +723,56 @@ namespace LastDescent.UI
             _slots[0].Detail.text = "";
 
             int weaponCount = _visibleWeaponCount;
-            bool trapInHand = _traps && _traps.Selected;
+            var thrown = _thrower ? _thrower.Selected : GrenadeThrower.Throwable.None;
+            bool otherInHand = (_traps && _traps.Selected) || thrown != GrenadeThrower.Throwable.None;
             for (int i = 0; i < weaponCount; i++)
             {
                 var definition = _weapons.GetWeapon(i)?.Definition;
                 SetSlot(_slots[i + 1], Binding("SelectSlot", i), definition ? definition.Icon : null, "",
-                    _weapons.ActiveSlot == i && !trapInHand, definition && definition.EnergyCost > _weapons.Energy);
+                    _weapons.ActiveSlot == i && !otherInHand, definition && definition.EnergyCost > _weapons.Energy);
             }
 
-
-            for (int i = 1 + weaponCount; i < _slots.Count; i++)
+            int first = 1 + weaponCount;
+            if (_slots.Count <= first) return;
+            int mana = _weapons ? _weapons.Energy : 0;
+            var bombIcon = BombIcon();
+            if (_local.Role == PlayerRole.Attacker && _thrower)
             {
-                int trapIndex = i - 1 - weaponCount;
-                var definition = _traps.GetTrap(trapIndex); // trap slots are keys 2-4 (key 1 = weapon)
-                bool selected = _traps.SelectedSlot == trapIndex + 2;
-                bool blocked = definition && ((_wallet && _wallet.Get(Currency.Gold) < definition.Price)
-                    || _traps.CooldownRemaining(trapIndex) > 0f || (selected && _traps.Preview != BuildResult.Ok));
-                SetSlot(_slots[i], Binding("SelectSlot", trapIndex + 1), definition ? definition.Icon : null,
-                    definition ? $"{definition.Price} G" : "", selected, blocked);
+                SetSlot(_slots[first], Binding("SelectSlot", 2), bombIcon, $"x{_thrower.Count}",
+                    thrown == GrenadeThrower.Throwable.Bomb, _thrower.Count <= 0);
+                return;
             }
+            if (_local.Role != PlayerRole.Defender) return;
+            if (_traps)
+            {
+                // Key 2: the trap in hand (or the one used last); press 2 again to switch kind.
+                var trap = _traps.GetTrap(_traps.CurrentTrapIndex);
+                int cost = TrapPlacer.ManaCost(trap);
+                bool selected = _traps.Selected;
+                bool blocked = trap && (mana < cost || _traps.CooldownRemaining(_traps.CurrentTrapIndex) > 0f
+                    || (selected && _traps.Preview != BuildResult.Ok));
+                SetSlot(_slots[first], Binding("SelectSlot", 1), trap ? trap.Icon : null, trap ? $"{cost} MP" : "", selected, blocked);
+            }
+            if (_thrower && _slots.Count > first + 2)
+            {
+                var net = _traps && _traps.Loadout ? _traps.Loadout.Get(2) : null; // bramble art reads as a net
+                int sticky = _thrower.ManaCost(GrenadeThrower.Throwable.StickyBomb), slow = _thrower.ManaCost(GrenadeThrower.Throwable.SlowNet);
+                SetSlot(_slots[first + 1], Binding("SelectSlot", 2), bombIcon, $"{sticky} MP",
+                    thrown == GrenadeThrower.Throwable.StickyBomb, mana < sticky);
+                SetSlot(_slots[first + 2], Binding("SelectSlot", 3), net ? net.Icon : bombIcon, $"{slow} MP",
+                    thrown == GrenadeThrower.Throwable.SlowNet, mana < slow);
+            }
+        }
+
+        private Sprite _bombIcon;
+
+        private Sprite BombIcon()
+        {
+            if (_bombIcon) return _bombIcon;
+            if (_weapons && _weapons.Database)
+                foreach (var g in _weapons.Database.OfType<GrenadeDefinition>())
+                    if (g.Icon) return _bombIcon = g.Icon;
+            return null;
         }
 
         // Kit: the slot in hand has the gold frame (Frame/Selected), every other slot the grey one (Frame/Idle).
@@ -731,6 +793,14 @@ namespace LastDescent.UI
         private void RefreshResource()
         {
             bool energy = _local && _local.Role == PlayerRole.Attacker && _weapons;
+            bool mana = _local && _local.Role == PlayerRole.Defender && _weapons;
+            _manaMeter.Rect.gameObject.SetActive(mana);
+            _manaLabel.enabled = mana;
+            if (mana)
+            {
+                _manaMeter.Set(_weapons.MaxEnergy > 0 ? (float)_weapons.Energy / _weapons.MaxEnergy : 0);
+                _manaLabel.text = $"MANA {_weapons.Energy}/{_weapons.MaxEnergy}";
+            }
             bool core = _local && _local.Role == PlayerRole.Defender && _sealCore && _sealCore.IsActive && _sealCore.Health
                 && _phase is RoundPhase.Round2Medium or RoundPhase.Round3Hard;
             _energyMeter.Rect.gameObject.SetActive(energy);
@@ -1137,7 +1207,7 @@ namespace LastDescent.UI
             _potion.enabled = _avatar && _potion.sprite;
             _potion.color = new Color(1, 1, 1, has ? 1 : UsedPotionAlpha);
             _potionCount.enabled = _potion.enabled;
-            _potionCount.text = has ? "1" : "0";
+            _potionCount.text = _potions ? _potions.Count.ToString() : "0"; // up to 2
         }
 
         private const float UsedPotionAlpha = .35f;

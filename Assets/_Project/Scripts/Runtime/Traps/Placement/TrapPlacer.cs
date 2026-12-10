@@ -9,10 +9,12 @@ using UnityEngine;
 namespace LastDescent.Traps
 {
     /// <summary>
-    /// The Defender's build tool, on the player object (HUD design). The Defender's bar is
-    /// <c>[1] weapon  [2] [3] [4] traps</c>: the three trap slots start empty and are filled by the defense chest
-    /// or the Trader (this component is an <see cref="IItemReceiver"/> for <see cref="TrapDefinition"/>).
-    /// Key 1 (or right click) goes back to the weapon; keys 2-4 pick a trap, then left click places it.
+    /// The Defender's build tool, on the player object. Simple controls: the Defender's bar is
+    /// <c>[1] weapon  [2] trap  [3] sticky bomb  [4] slow net</c>. Key 2 takes the trap out; pressing 2 again switches
+    /// between the two trap kinds (spikes and crossbow tower to start; the Trader can swap them —
+    /// this component is an <see cref="IItemReceiver"/> for <see cref="TrapDefinition"/>). Space / left click places it
+    /// on the cell straight in front of the Defender. Traps cost mana (the Defender's energy), not gold, and can also be
+    /// built anywhere free in the boss room during the boss fight.
     /// Reach (playtest 3, GP-02): a trap may only go on one of the 3 cells in front of the Defender (the neighbour
     /// in its 8-way facing, from <see cref="PlayerMotor.LastMoveDirection"/>, and the two beside it); the ghost snaps
     /// to the front cell nearest the pointer and the 8 surrounding cells are drawn with the front 3 bright.
@@ -22,8 +24,8 @@ namespace LastDescent.Traps
     [DisallowMultipleComponent]
     public class TrapPlacer : NetworkBehaviour, IAttackBlocker, IItemReceiver
     {
-        /// <summary>Number of trap slots (keys 2, 3, 4).</summary>
-        public const int TrapSlotCount = 3;
+        /// <summary>Number of trap kinds carried (both on key 2).</summary>
+        public const int TrapSlotCount = 2;
         /// <summary>What a request was for (used in results).</summary>
         public enum BuildAction : byte { Place = 0 }
 
@@ -53,7 +55,8 @@ namespace LastDescent.Traps
         private PlayerMotor _motor;
         private IntentBinding _intent;
         private PlacementGhost _ghost;
-        private int _slot = -1; // -1 = weapon in hand, 0..2 = trap slot
+        private int _slot = -1; // -1 = weapon in hand, 0..1 = trap kind
+        private int _lastTrap;  // key 2 from the weapon takes out the trap used last
         private bool _grantedStart;
         private BuildResult _preview = BuildResult.NoTrapSelected;
         private readonly List<Vector2Int> _cells = new();
@@ -71,8 +74,10 @@ namespace LastDescent.Traps
 
         /// <summary>Trap catalog and rules.</summary>
         public TrapLoadout Loadout => _loadout;
-        /// <summary>Selected HUD key: 1 = weapon, 2..4 = trap slot.</summary>
-        public int SelectedSlot => _slot + 2;
+        /// <summary>Selected HUD key: 1 = weapon, 2 = a trap.</summary>
+        public int SelectedSlot => _slot >= 0 ? 2 : 1;
+        /// <summary>Trap kind key 2 gives (the one in hand, else the one used last).</summary>
+        public int CurrentTrapIndex => _slot >= 0 ? _slot : _lastTrap;
         /// <summary>Selected trap, or null when the weapon is in hand.</summary>
         public TrapDefinition Selected => _slot >= 0 ? _traps[_slot] : null;
         /// <summary>Current preview result (owner).</summary>
@@ -148,7 +153,7 @@ namespace LastDescent.Traps
             }
             if (!IsDefender || _intent.Current == null || Selected == null) { if (_ghost) _ghost.Hide(); return; }
             var center = Cell;
-            var anchor = GridMath.NearestFrontCell(center, ReachFacing, _intent.Current.PointerWorld);
+            var anchor = GridMath.NearestFrontCell(center, ReachFacing, AimPoint());
             var result = Validate(_slot, anchor);
             if (result != _preview)
             {
@@ -160,14 +165,28 @@ namespace LastDescent.Traps
 
         // ---------- Public API (owner; used by input and by the bot) ----------
 
-        /// <summary>Owner: HUD key 1 = weapon, 2..4 = trap slot (an empty trap slot is ignored).</summary>
+        /// <summary>
+        /// Owner: key 2 takes out a trap (the last one used); key 2 again switches to the other trap kind.
+        /// Any other key puts the trap away (1 = weapon, 3-4 = gadgets).
+        /// </summary>
         public void SelectSlot(int key)
         {
             if (!IsDefender) return;
-            int index = key - 2;
-            if (index >= TrapSlotCount) return;
-            if (index >= 0 && _traps[index] == null) return;
-            SetSelection(Mathf.Max(-1, index));
+            if (key != 2) { SetSelection(-1); return; }
+            int start = _slot >= 0 ? _slot + 1 : _lastTrap;
+            for (int n = 0; n < TrapSlotCount; n++)
+            {
+                int i = (start + n) % TrapSlotCount;
+                if (_traps[i] != null) { SetSelection(i); return; }
+            }
+        }
+
+        /// <summary>Owner: the point the trap goes to — straight ahead for a human (keyboard play), the pointer for the bot.</summary>
+        private Vector2 AimPoint()
+        {
+            if (_avatar != null && _avatar.IsBot && _intent.Current != null) return _intent.Current.PointerWorld;
+            Vector2 dir = GridMath.Neighbours[ReachFacing];
+            return (Vector2)transform.position + dir;
         }
 
         /// <summary>Owner: move the selection by <paramref name="step"/> over weapon + filled trap slots (wraps).</summary>
@@ -197,7 +216,7 @@ namespace LastDescent.Traps
             int facing = ReachFacing;
             var anchor = GridMath.NearestFrontCell(Cell, facing, world);
             var local = Validate(_slot, anchor);
-            if (local == BuildResult.NotEnoughScrap || local == BuildResult.NotEnoughEnergy || local == BuildResult.OnCooldown) { RaiseResult(BuildAction.Place, local); return; }
+            if (local == BuildResult.NotEnoughEnergy || local == BuildResult.OnCooldown) { RaiseResult(BuildAction.Place, local); return; }
             PlaceRpc(_slot, anchor.x, anchor.y, (byte)facing);
         }
 
@@ -225,14 +244,14 @@ namespace LastDescent.Traps
             var result = PlacementRules.Validate(
                 _avatar?.Role ?? PlayerRole.None,
                 definition && definition.Prefab,
-                _wallet ? _wallet.Get(Currency.Gold) : 0,
-                definition ? definition.Price : 0,
+                Mana,
+                ManaCost(definition),
                 _cells,
-                c => BuildZone.CanBuildAt(GridMath.CellCenter(c)),
+                c => BuildZone.CanBuildAt(GridMath.CellCenter(c)) || InBossFight(),
                 TrapRegistry.IsOccupied,
                 IsBlocked);
+            if (result == BuildResult.NotEnoughScrap) return BuildResult.NotEnoughEnergy; // traps are paid with mana
             if (result == BuildResult.Ok && CooldownRemaining(index) > 0f) return BuildResult.OnCooldown;
-            if (result == BuildResult.Ok && _weapons && _weapons.Energy < PlaceEnergyCost) return BuildResult.NotEnoughEnergy;
             return result;
         }
 
@@ -253,8 +272,14 @@ namespace LastDescent.Traps
             if (IsServer && index >= 0 && index < TrapSlotCount) SetTrap(index, trap);
         }
 
-        /// <summary>Mana (energy) a placement costs.</summary>
-        public int PlaceEnergyCost => _loadout && _loadout.Rules ? _loadout.Rules.PlaceEnergyCost : 0;
+        /// <summary>Mana (energy) a placement of <paramref name="trap"/> costs: its price, paid in mana instead of gold.</summary>
+        public static int ManaCost(TrapDefinition trap) => trap ? trap.Price : 0;
+
+        private int Mana => _weapons ? _weapons.Energy : 0;
+
+        // The boss room has no build corridor: during the fight the Defender may build on any free cell.
+        private static bool InBossFight() =>
+            LastDescent.Flow.RunDirector.Instance && LastDescent.Flow.RunDirector.Instance.Phase == RoundPhase.Round4Boss;
 
         private bool IsBlocked(Vector2Int cell) =>
             Physics2D.OverlapBox(GridMath.CellCenter(cell), Vector2.one * _blockerProbe, 0f, Layers.MovementBlockers);
@@ -263,6 +288,7 @@ namespace LastDescent.Traps
         {
             if (index == _slot) return;
             _slot = index;
+            if (index >= 0) _lastTrap = index;
             _preview = BuildResult.NoTrapSelected;
             SelectedSlotChanged?.Invoke(SelectedSlot, Selected);
         }
@@ -275,12 +301,7 @@ namespace LastDescent.Traps
             var def = GetTrap(index);
             var anchor = new Vector2Int(x, y);
             var result = InReach(anchor, facing) ? Validate(index, anchor) : BuildResult.NotInReach;
-            if (result == BuildResult.Ok && (!_wallet || !_wallet.TrySpend(Currency.Gold, def.Price))) result = BuildResult.NotEnoughScrap;
-            else if (result == BuildResult.Ok && _weapons && !_weapons.ServerSpendEnergy(PlaceEnergyCost))
-            {
-                _wallet.Add(Currency.Gold, def.Price); // mana ran out between check and spend: give the gold back
-                result = BuildResult.NotEnoughEnergy;
-            }
+            if (result == BuildResult.Ok && (!_weapons || !_weapons.ServerSpendEnergy(ManaCost(def)))) result = BuildResult.NotEnoughEnergy;
             if (result == BuildResult.Ok)
             {
                 var go = Instantiate(def.Prefab, GridMath.CellCenter(anchor), Quaternion.identity);
@@ -377,6 +398,6 @@ namespace LastDescent.Traps
             i.SecondaryPressed -= CancelPlacement;
         }
 
-        private void OnPrimary() { if (_intent.Current != null) RequestPlace(_intent.Current.PointerWorld); }
+        private void OnPrimary() { if (_intent.Current != null) RequestPlace(AimPoint()); }
     }
 }

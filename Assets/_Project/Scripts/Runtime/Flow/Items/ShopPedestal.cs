@@ -1,4 +1,5 @@
 using LastDescent.Core;
+using LastDescent.Player;
 using PrimeTween;
 using Unity.Collections;
 using Unity.Netcode;
@@ -8,8 +9,11 @@ namespace LastDescent.Flow
 {
     /// <summary>
     /// One item for sale in the trader room. Stock is set by <see cref="Trader"/> on the server and synced by id.
-    /// Buying spends the buyer's Gold only if <see cref="IItemReceiver.TryReceive"/> accepts the item, so the
-    /// "carry only one potion" rule (enforced by the player) also blocks a potion purchase without charging.
+    /// Rules: attack items (guns, swords, grenades) and potions can be bought by both roles; support items (traps,
+    /// armor) by the Defender only (<see cref="ShopRules.CanBuy"/>). The price shown and charged is
+    /// <see cref="ShopPool.PriceOf"/> (list price × the pool's multiplier). Buying spends Gold only if
+    /// <see cref="IItemReceiver.TryReceive"/> accepts the item, so a full potion slot refuses the purchase ("Full")
+    /// without charging.
     /// </summary>
     public class ShopPedestal : NetworkBehaviour, IInteractable
     {
@@ -24,6 +28,8 @@ namespace LastDescent.Flow
         public ShopEntry Entry => _pool && IsSpawned ? _pool.Find(_itemId.Value.ToString()) : null;
         /// <summary>True when the item was bought and does not restock.</summary>
         public bool IsSoldOut => IsSpawned && _soldOut.Value;
+        /// <summary>Gold shown and charged for the current entry (discount applied), 0 if none.</summary>
+        public int Price => _pool ? _pool.PriceOf(Entry) : 0;
 
         /// <inheritdoc/>
         public string Prompt
@@ -31,8 +37,31 @@ namespace LastDescent.Flow
             get
             {
                 var e = Entry;
-                return e == null || IsSoldOut ? "Sold out" : $"Buy {e.Item.DisplayName} ({e.Price} gold)";
+                if (e == null || IsSoldOut) return "Sold out";
+                var local = LocalAvatar();
+                if (local != null && !ShopRules.CanBuy(e.Category, local.Role)) return $"{e.Item.DisplayName} (Defender only)";
+                if (local != null && e.Item is PotionDefinition && PotionFull(local, out int max))
+                    return $"{e.Item.DisplayName} — Full ({max}/{max})";
+                return $"Buy {e.Item.DisplayName} ({Price} gold)";
             }
+        }
+
+        // The human player on this machine (for the prompt), or null.
+        private static IPlayerAvatar LocalAvatar()
+        {
+            var nm = NetworkManager.Singleton;
+            if (!nm) return null;
+            foreach (var p in PlayerRegistry.All)
+                if (p != null && !p.IsBot && p.OwnerClientId == nm.LocalClientId) return p;
+            return null;
+        }
+
+        // True if this player's potion slot is full. max = its carry limit.
+        private static bool PotionFull(IPlayerAvatar avatar, out int max)
+        {
+            var slot = avatar?.gameObject.GetComponent<PotionSlot>();
+            max = slot ? slot.MaxCarried : PotionRules.MaxCarried;
+            return slot && slot.IsFull;
         }
 
         /// <inheritdoc/>
@@ -61,11 +90,14 @@ namespace LastDescent.Flow
         }
 
         /// <inheritdoc/>
+        /// <remarks>
+        /// True for any player while the item is in stock, so the prompt always shows and E explains a refusal
+        /// (not enough gold, Defender only, potions full) instead of the pedestal silently ignoring the player.
+        /// </remarks>
         public bool CanInteract(GameObject interactor)
         {
-            var e = Entry;
             var avatar = Interactors.Avatar(interactor);
-            return e != null && !IsSoldOut && avatar?.Wallet && avatar.Wallet.CanAfford(Currency.Gold, e.Price);
+            return Entry != null && !IsSoldOut && avatar != null && avatar.Wallet;
         }
 
         /// <inheritdoc/>
@@ -74,14 +106,19 @@ namespace LastDescent.Flow
             if (!IsServer || !CanInteract(interactor)) return;
             var e = Entry;
             var avatar = Interactors.Avatar(interactor);
+            var target = RpcTarget.Single(avatar.OwnerClientId, RpcTargetUse.Temp);
+            int price = Price;
+            if (!ShopRules.CanBuy(e.Category, avatar.Role)) { TellRpc($"Only the Defender can use {e.Item.DisplayName}.", target); return; }
+            if (e.Item is PotionDefinition && PotionFull(avatar, out int max)) { TellRpc($"Full — you already carry {max} potions.", target); return; }
+            if (!avatar.Wallet.CanAfford(Currency.Gold, price)) { TellRpc($"Need {price} gold.", target); return; }
             if (!Interactors.Give(interactor, e.Item))
             {
-                TellRpc($"You can't carry another {e.Item.DisplayName}.", RpcTarget.Single(avatar.OwnerClientId, RpcTargetUse.Temp));
+                TellRpc(e.Item is PotionDefinition ? "Full — no room for another potion." : $"You can't carry another {e.Item.DisplayName}.", target);
                 return;
             }
-            avatar.Wallet.TrySpend(Currency.Gold, e.Price);
+            avatar.Wallet.TrySpend(Currency.Gold, price);
             if (!e.Restocks) _soldOut.Value = true;
-            TellRpc($"Bought {e.Item.DisplayName}.", RpcTarget.Single(avatar.OwnerClientId, RpcTargetUse.Temp));
+            TellRpc($"Bought {e.Item.DisplayName} for {price} gold.", target);
         }
 
         [Rpc(SendTo.SpecifiedInParams)]

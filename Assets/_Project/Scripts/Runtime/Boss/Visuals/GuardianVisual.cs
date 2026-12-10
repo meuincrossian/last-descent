@@ -33,6 +33,9 @@ namespace LastDescent.Boss
         [SerializeField] private Texture2D _chargeSheet;
         [SerializeField] private Texture2D _hitSheet;
         [SerializeField] private Texture2D _deathSheet;
+        [Tooltip("The RockBlast sheet draws the Guardian about 1.6x smaller than the Walk sheet; scale its frames up " +
+                 "so the boss does not shrink while it throws rocks.")]
+        [SerializeField, Min(0.1f)] private float _blastSheetScale = 1.6f;
         [Tooltip("World height of one frame (the sprite is centred on this object).")]
         [SerializeField, Min(0.5f)] private float _frameWorldHeight = 4f;
         [SerializeField, Min(1f)] private float _walkFps = 7f;
@@ -62,15 +65,16 @@ namespace LastDescent.Boss
         private bool SheetMode => _walkFrames != null && _walkFrames.Length == 16;
 
         // Cut a 4x4 sheet into 16 sprites, row-major from the top-left (row 0 = front).
-        private Sprite[] Slice(Texture2D sheet)
+        private Sprite[] Slice(Texture2D sheet, float scale = 1f)
         {
             if (!sheet) return null;
+            scale = Mathf.Max(0.1f, scale);
             int w = sheet.width / 4, h = sheet.height / 4;
             var frames = new Sprite[16];
             for (int r = 0; r < 4; r++)
                 for (int c = 0; c < 4; c++)
                     frames[r * 4 + c] = Sprite.Create(sheet, new Rect(c * w, (3 - r) * h, w, h), new Vector2(0.5f, 0.5f),
-                        h / _frameWorldHeight, 0, SpriteMeshType.FullRect);
+                        h / (_frameWorldHeight * scale), 0, SpriteMeshType.FullRect);
             return frames;
         }
         private static Material s_unlit;
@@ -80,7 +84,7 @@ namespace LastDescent.Boss
         private void Awake()
         {
             _walkFrames = Slice(_walkSheet);
-            _blastFrames = Slice(_blastSheet) ?? _walkFrames;
+            _blastFrames = Slice(_blastSheet, _blastSheetScale) ?? _walkFrames;
             _chargeFrames = Slice(_chargeSheet) ?? _blastFrames;
             _hitFrames = Slice(_hitSheet) ?? _walkFrames;
             _deathFrames = Slice(_deathSheet) ?? _hitFrames;

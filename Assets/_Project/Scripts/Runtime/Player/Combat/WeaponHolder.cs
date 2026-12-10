@@ -31,6 +31,9 @@ namespace LastDescent.Player
         [SerializeField, Min(0)] private int _startEnergy = 180;
         [Tooltip("Energy regained per second while below the cap, so a gun user is never left unable to shoot.")]
         [SerializeField, Min(0f)] private float _energyRegenPerSecond = 5f;
+        [Tooltip("The Defender's energy is its mana (traps, sticky bomb, slow net): cap and regen once it is the Defender.")]
+        [SerializeField, Min(1)] private int _defenderMaxMana = 100;
+        [SerializeField, Min(0f)] private float _defenderManaRegenPerSecond = 4f;
 
         private readonly NetworkVariable<FixedString64Bytes> _slot0 = new();
         private readonly NetworkVariable<FixedString64Bytes> _slot1 = new();
@@ -118,13 +121,21 @@ namespace LastDescent.Player
             if (Avatar.CanAct && Avatar.Role != PlayerRole.Defender) SwapRpc();
         }
 
-        // Keys 1-2-3 pick a weapon slot. The Defender's key 1 is its weapon; 2-4 belong to the TrapPlacer.
+        // Number bar. Attacker: 1 gun, 2 sword (3 = bomb, GrenadeThrower). Defender: 1 its weapon (2 = trap, TrapPlacer;
+        // 3-4 = gadgets, GrenadeThrower). Before the role split keys 1-3 pick the three weapon slots.
         private void OnSlotSelected(int slot1Based)
         {
             if (!Avatar.CanAct) return;
             if (Avatar.Role == PlayerRole.Defender) { if (slot1Based == 1) SelectRpc(0); return; }
-            if (slot1Based >= 1 && slot1Based <= SlotCount) SelectRpc((byte)(slot1Based - 1));
+            int max = Avatar.Role == PlayerRole.Attacker ? AttackerWeaponSlots : SlotCount;
+            if (slot1Based >= 1 && slot1Based <= max) SelectRpc((byte)(slot1Based - 1));
         }
+
+        /// <summary>The Attacker carries two weapons: slot 0 = gun (key 1), slot 1 = sword (key 2).</summary>
+        public const int AttackerWeaponSlots = 2;
+
+        /// <summary>Attacker slot for <paramref name="weapon"/>: guns go to key 1, melee to key 2.</summary>
+        public static int AttackerSlotFor(WeaponDefinition weapon) => weapon && weapon.IsRanged ? 0 : 1;
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void SwapRpc() => ServerSwap();
@@ -161,6 +172,16 @@ namespace LastDescent.Player
         {
             if (!IsServer || !weapon) return false;
             bool defender = Avatar.Role == PlayerRole.Defender;
+            if (Avatar.Role == PlayerRole.Attacker)
+            {
+                // Fixed bar: a gun always lands on key 1, a sword on key 2 (the old one is dropped).
+                int fixedSlot = AttackerSlotFor(weapon);
+                var replaced = _weapons[fixedSlot]?.Definition;
+                SetSlot(fixedSlot, weapon);
+                _active.Value = (byte)fixedSlot;
+                if (replaced) ServerDropWeapon(replaced, (Vector2)transform.position + UnityEngine.Random.insideUnitCircle * 0.6f);
+                return true;
+            }
             int empty = defender ? (_weapons[0] == null ? 0 : -1) : FirstEmptySlot();
             if (empty >= 0)
             {
@@ -202,7 +223,8 @@ namespace LastDescent.Player
         private void Update()
         {
             if (!IsServer || !IsSpawned || _energy.Value >= _maxEnergyVar.Value) { _energyRegenCarry = 0f; return; }
-            _energyRegenCarry = EnergyRules.Regen(_energyRegenCarry, _energyRegenPerSecond, Time.deltaTime, out int whole);
+            float rate = Avatar && Avatar.Role == PlayerRole.Defender ? _defenderManaRegenPerSecond : _energyRegenPerSecond;
+            _energyRegenCarry = EnergyRules.Regen(_energyRegenCarry, rate, Time.deltaTime, out int whole);
             if (whole > 0) ServerAddEnergy(whole);
         }
 
@@ -235,8 +257,35 @@ namespace LastDescent.Player
 
         private void OnRoleChanged(PlayerRole role)
         {
-            if (IsServer && role == PlayerRole.Defender && _defenderLoadout != null && _defenderLoadout.Length > 0)
+            if (!IsServer) return;
+            if (role == PlayerRole.Defender)
+            {
+                _maxEnergyVar.Value = _defenderMaxMana;
+                _energy.Value = _defenderMaxMana;
+            }
+            if (role == PlayerRole.Attacker) ServerArrangeAttackerBar();
+            if (role == PlayerRole.Defender && _defenderLoadout != null && _defenderLoadout.Length > 0)
                 ServerSetLoadout(_defenderLoadout);
+        }
+
+        // Attacker: put the first gun on key 1 and the first melee weapon on key 2; anything else is dropped.
+        private void ServerArrangeAttackerBar()
+        {
+            WeaponDefinition gun = null, melee = null;
+            var extra = new System.Collections.Generic.List<WeaponDefinition>();
+            for (int i = 0; i < SlotCount; i++)
+            {
+                var d = _weapons[i]?.Definition;
+                if (!d) continue;
+                if (d.IsRanged && !gun) gun = d;
+                else if (!d.IsRanged && !melee) melee = d;
+                else extra.Add(d);
+            }
+            SetSlot(0, gun);
+            SetSlot(1, melee);
+            SetSlot(2, null);
+            _active.Value = (byte)(gun ? 0 : 1);
+            foreach (var d in extra) ServerDropWeapon(d, (Vector2)transform.position + UnityEngine.Random.insideUnitCircle * 0.6f);
         }
 
         private int FirstEmptySlot()
