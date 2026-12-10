@@ -15,6 +15,7 @@ namespace LastDescent.Flow
     /// Phase, guide step, gate states and the active build corridor are synced with NetworkVariables so every
     /// machine raises <see cref="GameEvents.PhaseChanged"/> and drives its local gates/visuals the same way.
     /// The boss fight itself belongs to the Boss feature: see <see cref="BossEncounter"/>.
+    /// An online run first waits in the co-op lobby (<see cref="InCoopLobby"/>: guest READY, host map pick and START GAME).
     /// </summary>
     public class RunDirector : NetworkBehaviour
     {
@@ -45,6 +46,10 @@ namespace LastDescent.Flow
         private readonly NetworkVariable<ushort> _doorMask = new();
         private readonly NetworkVariable<byte> _activeCorridor = new();
         private readonly NetworkVariable<byte> _roundsCleared = new();
+        // Co-op lobby (before the run): the run waits in RoundPhase.Lobby until the host presses START GAME.
+        private readonly NetworkVariable<bool> _lobbyOpen = new(true);
+        private readonly NetworkVariable<bool> _guestReady = new();
+        private readonly NetworkVariable<byte> _selectedMap = new();
 
         // Server-only progress
         private readonly HashSet<IEnemySpawner> _subscribed = new();
@@ -70,6 +75,20 @@ namespace LastDescent.Flow
         public GuideStep GuideStep => IsSpawned ? _guideStep.Value : GuideStep.None;
         /// <summary>Team shard inventory.</summary>
         public ShardInventory Shards => _shards ? _shards.Inventory : default;
+
+        /// <summary>Number of chapter maps that can be played today (the first ones in the lobby's map list).</summary>
+        public const int PlayableMaps = 1;
+        /// <summary>
+        /// Every machine: true while the co-op lobby is open (online run not started yet; players are frozen).
+        /// Closed by <see cref="ServerStartGame"/>, at once in solo (bot teammate) and after a restart.
+        /// </summary>
+        public bool InCoopLobby => IsSpawned && _lobbyOpen.Value && _phase.Value == RoundPhase.Lobby;
+        /// <summary>Every machine: the guest pressed READY in the co-op lobby.</summary>
+        public bool GuestReady => IsSpawned && _guestReady.Value;
+        /// <summary>Every machine: index of the map the host picked in the co-op lobby.</summary>
+        public int SelectedMap => IsSpawned ? _selectedMap.Value : 0;
+        /// <summary>Every machine: the host may press START GAME (2 players connected and the guest is ready).</summary>
+        public bool CanStartGame => InCoopLobby && _guestReady.Value && PlayerRegistry.All.Count >= 2;
 
         /// <summary>Boss: call on the server when the Guardian dies (same as <see cref="BossEncounter.ReportDefeated"/>).</summary>
         public static void ReportBossDefeated(Vector2 where) => BossEncounter.ReportDefeated(where);
@@ -165,6 +184,7 @@ namespace LastDescent.Flow
             switch (_phase.Value)
             {
                 case RoundPhase.Lobby:
+                    if (_lobbyOpen.Value) { TickCoopLobby(); break; }
                     if (PlayerRegistry.All.Count < (_tuning ? _tuning.MinPlayers : 2)) break;
                     if (_tuning && _tuning.SkipOpeningRound) StartInCorridor();
                     else if (AllAliveIn(EasyRoom)) SetPhase(RoundPhase.Round1Easy);
@@ -194,7 +214,56 @@ namespace LastDescent.Flow
             CloseAllDoorsExcept(_map.Door(1, Exit), _map.Door(1, Entrance));
             _guideStep.Value = GuideStep.None;
             _activeCorridor.Value = 0;
-            if (s_restartPending) { s_restartPending = false; ResetPlayersForNewRun(); }
+            // A restart after defeat goes straight back into the run, as before the co-op lobby existed.
+            if (s_restartPending) { s_restartPending = false; _lobbyOpen.Value = false; ResetPlayersForNewRun(); }
+        }
+
+        // Server, every frame while the co-op lobby is open: keep players frozen, drop READY when the guest leaves,
+        // and close the lobby at once when a bot is the teammate (solo skips the lobby).
+        private void TickCoopLobby()
+        {
+            bool bot = false;
+            foreach (var p in PlayerRegistry.All)
+            {
+                if (p.IsBot) bot = true;
+                p.ServerSetControlEnabled(false); // no-op once false (NetworkVariable ignores equal values)
+            }
+            if (bot) { CloseCoopLobby(); return; }
+            if (_guestReady.Value && PlayerRegistry.All.Count < 2) _guestReady.Value = false;
+        }
+
+        private void CloseCoopLobby()
+        {
+            _lobbyOpen.Value = false;
+            _guestReady.Value = false;
+            foreach (var p in PlayerRegistry.All) p.ServerSetControlEnabled(true);
+        }
+
+        /// <summary>Host: pick the chapter map (only the first <see cref="PlayableMaps"/> can be picked).</summary>
+        public void ServerSelectMap(int index)
+        {
+            if (!IsServer || !InCoopLobby || index < 0 || index >= PlayableMaps) return;
+            _selectedMap.Value = (byte)index;
+        }
+
+        /// <summary>Host: START GAME. Closes the co-op lobby and lets the run begin, if <see cref="CanStartGame"/>.</summary>
+        public void ServerStartGame()
+        {
+            if (!IsServer || !CanStartGame) return;
+            CloseCoopLobby();
+        }
+
+        /// <summary>Guest: press READY (true) or CANCEL (false) in the co-op lobby.</summary>
+        public void RequestGuestReady(bool ready)
+        {
+            if (IsSpawned && !IsServer) SetGuestReadyRpc(ready);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void SetGuestReadyRpc(bool ready)
+        {
+            if (!InCoopLobby) return;
+            _guestReady.Value = ready && PlayerRegistry.All.Count >= 2;
         }
 
         // Round 1 ──────────────────────────────────────────────

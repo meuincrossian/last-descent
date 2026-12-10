@@ -21,7 +21,8 @@ namespace LastDescent.UI
     /// When the teammate drops mid-run the run is paused (<see cref="PlayerSpawner.WaitingForPartner"/>) and the panel
     /// shows the reconnect countdown. It hides as soon as the teammate (re)joins.</item>
     /// <item><see cref="GameEvents.ShardCollected"/>: "Screen / shard_ember|arcane|crimson|abyss".</item>
-    /// <item><see cref="GameEvents.RunEnded"/> (victory): "Screen / gather" → "seal" → "gate" → "victory";
+    /// <item><see cref="GameEvents.RunEnded"/> (victory): "Screen / gather" → "seal" → "gate" → "victory" → chapter 1
+    /// progress (<see cref="ChapterProgressScreen"/>; the clear is saved locally in <see cref="ChapterProgress"/>);
     /// (defeat): "Screen / defeat" (also when <see cref="PlayerSpawner.PartnerLost"/> ends the run after the countdown).</item>
     /// </list>
     /// Event screens queue and advance with their button. The screens only display state and call
@@ -133,7 +134,7 @@ namespace LastDescent.UI
             // Waiting for / lost the teammate (host only; a client that loses the host is sent back to the menu).
             int players = PlayerRegistry.All.Count;
             if (players >= 2) _hadPartner = true;
-            bool waiting = _service.State == SessionState.Hosting && players < 2 && !_ended;
+            bool waiting = _service.State == SessionState.Hosting && players < 2 && !_ended && !CoopLobbyScreen.Visible; // the lobby shows n/2 itself
             if (_waiting.gameObject.activeSelf != waiting) _waiting.gameObject.SetActive(waiting);
             if (waiting)
             {
@@ -147,7 +148,7 @@ namespace LastDescent.UI
             }
 
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && !CoopLobbyScreen.Visible) // no pause over the co-op lobby
             {
                 if (_leave.gameObject.activeSelf) OpenPause();
                 else if (_pause.gameObject.activeSelf) Close();
@@ -204,6 +205,7 @@ namespace LastDescent.UI
                 ShowDefeat();
                 return;
             }
+            ChapterProgress.MarkCleared(0); // THE DESCENT
             Enqueue(() => ShowStory("Gather", "4 / 4  FRAGMENTS", "THE FOUR SHARDS CONVERGE",
                 "The four fragments rise from the shared collection and meet in the Boss Room.", "CONTINUE", true));
             Enqueue(() => ShowStory("Seal", "THE ANCIENT SEAL", "THE SEAL IS RESTORED",
@@ -211,6 +213,7 @@ namespace LastDescent.UI
             Enqueue(() => ShowStory("Victory", "CHAPTER COMPLETE", "THE NEXT GATE AWAITS",
                 "The ancient seal reveals a route into unexplored lands.", "VIEW RESULTS", false));
             Enqueue(ShowVictory);
+            Enqueue(ShowProgress);
         }
 
         private void OnPartnerLost() => _partnerLost = true; // raised on the host just before RunEnded(false)
@@ -298,9 +301,12 @@ namespace LastDescent.UI
             Box(g, "Results line", 0, 195, 430, 1, Hex("#384a63"));
             Label(g, "Seal", "ANCIENT SEAL RESTORED", 0, 220, 565, 18, 13, Teal);
             Label(g, "Fragments text", $"Shared fragments collected  ·  {Count(_mask | 8)} / 4", 0, 253, 440, 24, 17, Hex("#b5c2d6"), false);
-            for (int i = 0; i < 4; i++) Fragment(g, i, (_mask & (1 << i)) != 0 || i == 3, 47 * i, 293);
-            FocusEvent(KitButton(g, "MAIN MENU", PixelButton.Variant.Primary, 0, 365, 224, 54, Leave));
+            for (int i = 0; i < 4; i++) Fragment(g, i, (_mask & (1 << i)) != 0 || i == 3, 47 * i, 292);
+            FocusEvent(KitButton(g, "VIEW PROGRESS", PixelButton.Variant.Primary, 0, 365, 224, 54, Next));
         }
+
+        // Kit "31 CHAPTER 1 / THE ROAD BELOW": BACK TO MENU leaves the room.
+        private void ShowProgress() => FocusEvent(ChapterProgressScreen.Build(EventLayer("Chapter progress", ScreenBg), Leave));
 
         // Kit "Screen / defeat".
         private void ShowDefeat()
