@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace LastDescent.Player
 {
-    /// <summary>Healing potion. A player carries at most one (<see cref="PotionRules.MaxCarried"/>).</summary>
+    /// <summary>Healing potion. A player carries at most <see cref="PotionSlot.MaxCarried"/> (default <see cref="PotionRules.MaxCarried"/> = 2).</summary>
     [CreateAssetMenu(menuName = "LastDescent/Player/Potion", fileName = "Potion_")]
     public class PotionDefinition : ItemDefinition
     {

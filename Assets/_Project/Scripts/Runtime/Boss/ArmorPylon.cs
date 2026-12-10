@@ -110,6 +110,12 @@ namespace LastDescent.Boss
             PulseClientRpc();
         }
 
+        /// <summary>Server: break this pylon now (the boss lost another 25% of its HP).</summary>
+        public void ServerBreak()
+        {
+            if (IsServer && IsActive) _health.Kill();
+        }
+
         /// <summary>Server: stop for good (boss died). Kills this pylon's minions.</summary>
         public void ServerShutdown()
         {

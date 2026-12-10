@@ -8,6 +8,8 @@ namespace LastDescent.Flow
     /// <summary>
     /// The merchant of room 5. Shows the art pack's Merchant prefab as a local visual and, on the server,
     /// rolls this run's stock from a <see cref="ShopPool"/> onto its <see cref="ShopPedestal"/>s.
+    /// Both roles may buy attack items and weapon upgrades here; the Defender also buys support items (traps, armor).
+    /// Pedestal prices are discounted by the pool's <see cref="ShopPool.PriceMultiplier"/>; upgrade costs are not.
     /// </summary>
     public class Trader : NetworkBehaviour, IInteractable
     {

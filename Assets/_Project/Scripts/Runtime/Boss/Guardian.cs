@@ -99,12 +99,16 @@ namespace LastDescent.Boss
         public float BodyRadius => _bodyRadius;
 
         private float Tempo => (Phase >= 2 ? _definition.Phase2Tempo : 1f) * (_enraged ? _definition.EnrageTempo : 1f);
-        private float SpeedMultiplier => (Phase >= 2 ? _definition.Phase2MoveSpeedMultiplier : 1f) * (_enraged ? _definition.EnrageMoveSpeedMultiplier : 1f);
+        private float SpeedMultiplier => (Phase >= 2 ? _definition.Phase2MoveSpeedMultiplier : 1f) * (_enraged ? _definition.EnrageMoveSpeedMultiplier : 1f)
+            * (_status ? _status.SpeedMultiplier : 1f); // the Defender's slow net
+        private StatusEffects _status;
 
         private void Awake()
         {
             _health = GetComponent<Health>();
             _body = GetComponent<Rigidbody2D>();
+            _status = GetComponent<StatusEffects>();
+            if (!_status) _status = gameObject.AddComponent<StatusEffects>();
             _colliders = GetComponents<Collider2D>();
             _armor = new BossArmorPool(Mathf.Max(1, _pylons.Length));
             _cycle.StateChanged += OnAttackStateChanged;
@@ -293,7 +297,7 @@ namespace LastDescent.Boss
         private void EscalationClientRpc(Vector2 position)
         {
             if (_fx) _fx.Roar(position, 0.5f);
-            GameEvents.RaiseNotify("The pylons surge — the Guardian's armor grows!", 2.5f);
+            GameEvents.RaiseNotify("The pylons surge — more minions!", 2.5f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -349,6 +353,21 @@ namespace LastDescent.Boss
             if (_dead || max <= 0f) return;
             int phase = BossDefinition.PhaseFor(current / max, _definition.Phase2HealthFraction);
             if (phase > _phase.Value && current > 0f) _phase.Value = (byte)phase;
+            BreakPylonsForHealth(current / max);
+        }
+
+        // Every 25% of HP lost breaks one more standing pylon (fewer minions as the fight goes on).
+        private void BreakPylonsForHealth(float fraction)
+        {
+            int due = BossDefinition.PylonsBrokenAt(fraction, _definition.PylonBreakStep, _pylons.Length);
+            int broken = 0;
+            foreach (var p in _pylons) if (!p || p.State == ArmorPylon.PylonState.Destroyed) broken++;
+            for (int i = 0; i < _pylons.Length && broken < due; i++)
+            {
+                if (!_pylons[i] || !_pylons[i].IsActive) continue;
+                _pylons[i].ServerBreak();
+                broken++;
+            }
         }
 
         private void OnPhaseChanged(byte previous, byte value)

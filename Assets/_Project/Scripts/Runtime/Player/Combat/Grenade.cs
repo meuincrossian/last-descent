@@ -39,8 +39,16 @@ namespace LastDescent.Player
             _authoritative = authoritative;
             _team = team;
             _sourceClientId = sourceClientId;
-            Tween.Position(transform, target, def.FlightTime, Ease.Linear).OnComplete(this, g => g.Explode(), warnIfTargetDestroyed: false);
+            Tween.Position(transform, target, def.FlightTime, Ease.Linear).OnComplete(this, g => g.Land(), warnIfTargetDestroyed: false);
             if (_visual) Tween.LocalPositionY(_visual, _hopHeight, def.FlightTime * 0.5f, Ease.OutQuad, 2, CycleMode.Yoyo);
+        }
+
+        // Sticky bomb: sit on the ground for the fuse, then go off. Everything else explodes on landing.
+        private void Land()
+        {
+            if (_def.FuseSeconds > 0f)
+                Tween.Delay(this, _def.FuseSeconds, g => g.Explode(), warnIfTargetDestroyed: false);
+            else Explode();
         }
 
         private void Explode()
@@ -56,7 +64,12 @@ namespace LastDescent.Player
                     var t = Hits[i].GetComponentInParent<IDamageable>();
                     if (t == null || !t.IsAlive || t.Team == _team || !Done.Add(t)) continue;
                     Vector2 dir = (Vector2)t.transform.position - center;
-                    t.ApplyDamage(new DamageInfo(_def.Damage, dir, _team, _def.Knockback, _sourceClientId));
+                    if (_def.Damage > 0f) t.ApplyDamage(new DamageInfo(_def.Damage, dir, _team, _def.Knockback, _sourceClientId));
+                    if (_def.SlowFactor < 1f && t is Component c)
+                    {
+                        var status = c.GetComponent<StatusEffects>();
+                        if (status) status.ApplySlow(_def.SlowFactor, _def.SlowSeconds);
+                    }
                 }
             }
             if (!FXEvents.PixelFxRadius(PixelFxId.SmallExplosion, center, _def.Radius) && _explosionFx)
@@ -70,6 +83,7 @@ namespace LastDescent.Player
 
         private void OnDisable()
         {
+            Tween.StopAll(this); // a pending sticky-bomb fuse
             Tween.StopAll(transform);
             if (_visual) Tween.StopAll(_visual);
         }

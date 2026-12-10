@@ -364,8 +364,8 @@ namespace LastDescent.EditorTools
             EditPrefab($"{Prefabs}/Player/Pickups/EnergyPickup.prefab", root =>
             {
                 var pickup = root.GetComponent<LastDescent.Player.Pickup>();
-                Set(pickup, "_magnetRadius", 8f);
-                Set(pickup, "_magnetSpeed", 12f);
+                Set(pickup, "_magnetRadius", 40f); // energy flies to the player like gold
+                Set(pickup, "_magnetSpeed", 14f);
             });
 
             // Fire rates down ~40% (shots per second): less spam, each shot matters more.

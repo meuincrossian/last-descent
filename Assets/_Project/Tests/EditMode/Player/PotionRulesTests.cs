@@ -8,11 +8,23 @@ namespace LastDescent.Tests.Player
     public class PotionRulesTests
     {
         [Test]
-        public void MaxOnePotion()
+        public void MaxTwoPotions_ByDefault()
         {
-            Assert.AreEqual(1, PotionRules.MaxCarried);
+            Assert.AreEqual(2, PotionRules.MaxCarried);
             Assert.IsTrue(PotionRules.CanAdd(0));
-            Assert.IsFalse(PotionRules.CanAdd(1));
+            Assert.IsTrue(PotionRules.CanAdd(1));
+            Assert.IsFalse(PotionRules.CanAdd(2));
+            Assert.IsFalse(PotionRules.IsFull(1));
+            Assert.IsTrue(PotionRules.IsFull(2));
+        }
+
+        [Test]
+        public void CanAdd_RespectsConfiguredMax()
+        {
+            Assert.IsTrue(PotionRules.CanAdd(0, 1));
+            Assert.IsFalse(PotionRules.CanAdd(1, 1));
+            Assert.IsTrue(PotionRules.CanAdd(2, 3));
+            Assert.IsFalse(PotionRules.CanAdd(0, 0));
         }
 
         [Test]

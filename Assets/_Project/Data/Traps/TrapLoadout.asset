@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Traps.TrapLoadout
   _slots:
   - {fileID: 11400000, guid: 1fb2557d2cf8c4178a6e1f1a6a126dab, type: 2}
-  - {fileID: 11400000, guid: 50a421079fb4d4444ae90b721e7871b3, type: 2}
+  - {fileID: 11400000, guid: 6af78b1e8dc274b3a91602c7c416b04e, type: 2}
   - {fileID: 11400000, guid: 5fe485fcdcda145a09796659b94567be, type: 2}
   - {fileID: 11400000, guid: 7658aeab7c9cb4552b7be5628fabd2ab, type: 2}
   - {fileID: 11400000, guid: 5da4e3122732246e09a28a621e4ff6cc, type: 2}
-  - {fileID: 11400000, guid: 6af78b1e8dc274b3a91602c7c416b04e, type: 2}
+  - {fileID: 11400000, guid: 50a421079fb4d4444ae90b721e7871b3, type: 2}
   _rules: {fileID: 11400000, guid: 258ab022590d44dcba6644e0c75305b5, type: 2}
   _cursorSprite: {fileID: 21300000, guid: c5bd537f93b8c5245b44efe0c85ffedf, type: 3}

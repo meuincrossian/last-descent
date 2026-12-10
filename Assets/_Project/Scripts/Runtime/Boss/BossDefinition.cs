@@ -34,6 +34,8 @@ namespace LastDescent.Boss
         [Tooltip("Seconds without armor hits before armor regenerates.")]
         [SerializeField, Min(0f)] private float _armorRegenDelay = 4f;
         [SerializeField, Min(1f)] private float _pylonMaxHealth = 320f;
+        [Tooltip("Every time the boss loses this fraction of its max HP, one standing pylon breaks (0.25 = at 75/50/25%). 0 = off.")]
+        [SerializeField, Range(0f, 1f)] private float _pylonBreakStep = 0.25f;
 
         [Header("Timeline (seconds after the intro)")]
         [SerializeField, Min(0f)] private float _firstSpawnsTime = 10f;
@@ -81,6 +83,8 @@ namespace LastDescent.Boss
         public float ArmorRegenDelay => _armorRegenDelay;
         /// <summary>HP of each pylon.</summary>
         public float PylonMaxHealth => _pylonMaxHealth;
+        /// <summary>HP fraction lost per forced pylon break (0 = off).</summary>
+        public float PylonBreakStep => _pylonBreakStep;
         /// <summary>When pylons start spawning (10 s).</summary>
         public float FirstSpawnsTime => _firstSpawnsTime;
         /// <summary>When spawns ramp up and armor grows (30 s).</summary>
@@ -102,6 +106,17 @@ namespace LastDescent.Boss
 
         /// <summary>Phase for an HP fraction: 1 above the threshold, 2 at or below it.</summary>
         public static int PhaseFor(float healthFraction, float phase2Fraction) => healthFraction <= phase2Fraction ? 2 : 1;
+
+        /// <summary>
+        /// How many pylons must be broken once the boss is at <paramref name="healthFraction"/>: one per
+        /// <paramref name="step"/> of max HP lost, capped at <paramref name="pylonCount"/>.
+        /// </summary>
+        public static int PylonsBrokenAt(float healthFraction, float step, int pylonCount)
+        {
+            if (step <= 0f || pylonCount <= 0) return 0;
+            float lost = 1f - Mathf.Clamp01(healthFraction);
+            return Mathf.Clamp(Mathf.FloorToInt(lost / step + 1e-4f), 0, pylonCount);
+        }
 
 #if UNITY_EDITOR
         /// <summary>Editor builder: replace the attack list.</summary>

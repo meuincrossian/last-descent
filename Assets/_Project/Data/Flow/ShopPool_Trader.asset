@@ -30,10 +30,10 @@ MonoBehaviour:
     PriceOverride: 0
   - Item: {fileID: 11400000, guid: 5e58de523373f47738cc78a0026e9ca2, type: 2}
     Restocks: 0
-    PriceOverride: 0
+    PriceOverride: 25
   - Item: {fileID: 11400000, guid: 206ff4bd4471f4a4885c0886ba944fef, type: 2}
     Restocks: 0
-    PriceOverride: 0
+    PriceOverride: 40
   - Item: {fileID: 11400000, guid: 50a421079fb4d4444ae90b721e7871b3, type: 2}
     Restocks: 0
     PriceOverride: 0
@@ -55,3 +55,6 @@ MonoBehaviour:
   - Item: {fileID: 11400000, guid: f8ad7639bba974e379f4f271ceff9719, type: 2}
     Restocks: 1
     PriceOverride: 0
+  _priceMultiplier: 0.7
+  _minAttackItems: 2
+  _minSupportItems: 1

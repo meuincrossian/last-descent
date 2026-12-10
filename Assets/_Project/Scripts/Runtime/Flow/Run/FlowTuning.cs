@@ -42,8 +42,10 @@ namespace LastDescent.Flow
         [Min(0)] public int AltarGold = 100;
 
         [Header("Revive (boss room)")]
+        [Tooltip("Seconds the partner must stay within ReviveRadius of the downed player (they can move and fight meanwhile).")]
         [Min(0f)] public float ReviveSeconds = 5f;
-        [Min(0.1f)] public float ReviveRadius = 1.5f;
+        [Tooltip("World units: a living partner this close to the downed player revives them automatically.")]
+        [Min(0.1f)] public float ReviveRadius = 2f;
         [Tooltip("HP fraction of the (reduced) max the revived player comes back with.")]
         [Range(0.05f, 1f)] public float ReviveHealthFraction = 0.5f;
         [Tooltip("Max HP lost per revive (GDD: 20%).")]
@@ -52,5 +54,9 @@ namespace LastDescent.Flow
         [Header("End of run")]
         [Tooltip("Seconds between Defeat and the run restarting.")]
         [Min(0f)] public float RestartDelay = 4f;
+
+        [Header("Round rewards")]
+        [Tooltip("Gold each player receives automatically when a round is cleared (round 1 easy, 2 medium, 3 hard).")]
+        [Min(0)] public int RoundClearGold = 40;
     }
 }

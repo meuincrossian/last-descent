@@ -26,7 +26,8 @@ MonoBehaviour:
   SealAssemblySeconds: 4.5
   AltarGold: 100
   ReviveSeconds: 5
-  ReviveRadius: 1.5
+  ReviveRadius: 2
   ReviveHealthFraction: 0.5
   ReviveMaxHealthPenalty: 0.2
   RestartDelay: 4
+  RoundClearGold: 40

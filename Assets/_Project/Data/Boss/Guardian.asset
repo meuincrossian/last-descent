@@ -22,11 +22,12 @@ MonoBehaviour:
   _phase2Tempo: 0.75
   _phase2MoveSpeedMultiplier: 1.25
   _phase2ExtraProjectiles: 3
-  _armorPerPylon: 50
+  _armorPerPylon: 0
   _escalationArmorPerPylon: 0
-  _armorRegenPerPylonPerSecond: 2
+  _armorRegenPerPylonPerSecond: 0
   _armorRegenDelay: 6
   _pylonMaxHealth: 120
+  _pylonBreakStep: 0.25
   _firstSpawnsTime: 10
   _escalationTime: 30
   _enrageTime: 240
