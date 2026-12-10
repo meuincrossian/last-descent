@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13c446177a9de454a89a4cf20ddf3f31, type: 3}
+  m_Name: ItemPool_AttackChest
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Flow.ItemPool
+  _items:
+  - {fileID: 11400000, guid: 6bc0bf36024364e939c90066fd5c7946, type: 2}
+  - {fileID: 11400000, guid: d8e5caf4cbc6c46b980660bf193f88e6, type: 2}
+  - {fileID: 11400000, guid: 24e5fee463d354c87a45441e3302ca64, type: 2}
+  - {fileID: 11400000, guid: 737878fb7d57b4275be5d291467b51fd, type: 2}
+  - {fileID: 11400000, guid: 979b690264b85480e982ba50cad9937b, type: 2}
+  _rollCount: 2

@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6551d06e376984514886822500be8f65, type: 3}
+  m_Name: Enemy_Skeleton_Sword
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemyDefinition
+  _displayName: Skeleton Warrior
+  _attackFx: heavy-cleave
+  _deathFx: soul-rise
+  _prefab: {fileID: 2113055832950404657, guid: 3c5e782f9248e41ae81466a9fae25feb, type: 3}
+  _visualPrefab: {fileID: 910000023, guid: a7305902414c43d4b8c896027238348e, type: 3}
+  _animatorController: {fileID: 9100000, guid: 95edd97b11ccc3943bbf520a5d37166c, type: 2}
+  _tiers: 6
+  _maxHealth: 68
+  _moveSpeed: 1.8
+  _acceleration: 18
+  _knockbackResistance: 0.6
+  _stunKnockbackThreshold: 7
+  _stunDuration: 0.45
+  _aggroRadius: 7
+  _corridorAggroRadius: 3.5
+  _attackType: 0
+  _attackDamage: 9
+  _attackKnockback: 4.5
+  _attackRange: 1.15
+  _meleeHitRadius: 0.8
+  _cooldown: 1.6
+  _windup: 0.65
+  _recover: 0.5
+  _lungeImpulse: 0
+  _projectile:
+    Prefab: {fileID: 0}
+    Speed: 8
+    Lifetime: 2
+    Count: 1
+    SpreadDegrees: 0
+    MuzzleOffset: {x: 0, y: 0.45}
+  _contactDamage: 0
+  _contactInterval: 0.8
+  _deathDuration: 0.8
+  _goldValue: 21
+  _goldPickup: {fileID: 3999227797261914590, guid: 170712b5a19e44d788c71289c4b1ca6a, type: 3}
+  _scrapValue: 13
+  _dropTable:
+  - Label: Energy orb (Attacker ammo)
+    PickupPrefab: {fileID: 5981856862181406124, guid: 8c3add677b78f459cb25fbf9c39f2d27, type: 3}
+    Chance: 0.35
+    MinCount: 1
+    MaxCount: 2
+  - Label: Health potion
+    PickupPrefab: {fileID: 992356249228858250, guid: f2c8b49ab1a824c46b336dd6b4fc79ba, type: 3}
+    Chance: 0.04
+    MinCount: 1
+    MaxCount: 1
+  - Label: Weapon / trap item
+    PickupPrefab: {fileID: 0}
+    Chance: 0.02
+    MinCount: 1
+    MaxCount: 1

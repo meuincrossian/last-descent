@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13c446177a9de454a89a4cf20ddf3f31, type: 3}
+  m_Name: ItemPool_DefenseChest
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Flow.ItemPool
+  _items:
+  - {fileID: 11400000, guid: 50a421079fb4d4444ae90b721e7871b3, type: 2}
+  - {fileID: 11400000, guid: 5fe485fcdcda145a09796659b94567be, type: 2}
+  - {fileID: 11400000, guid: 6af78b1e8dc274b3a91602c7c416b04e, type: 2}
+  - {fileID: 11400000, guid: 7658aeab7c9cb4552b7be5628fabd2ab, type: 2}
+  - {fileID: 11400000, guid: 1fb2557d2cf8c4178a6e1f1a6a126dab, type: 2}
+  - {fileID: 11400000, guid: 5da4e3122732246e09a28a621e4ff6cc, type: 2}
+  - {fileID: 11400000, guid: 5e58de523373f47738cc78a0026e9ca2, type: 2}
+  _rollCount: 3

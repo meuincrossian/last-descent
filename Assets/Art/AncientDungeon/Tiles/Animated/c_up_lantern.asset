@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: c_up_lantern
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -1975304838, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: 1822115872, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: -353797651, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: 1877998368, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: 2128556812, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: -1854833434, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  m_MinSpeed: 4.25
+  m_MaxSpeed: 5.75
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 2
+  m_TileAnimationFlags: 0

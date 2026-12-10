@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26d5394aeaf9444f791cb4c84215b839, type: 3}
+  m_Name: ScrapRules
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Traps.ScrapRules
+  _startingScrap: 60
+  _scrapPerCorridorKill: 3
+  _upgradeBaseFactor: 0.75
+  _upgradeStepFactor: 0.25
+  _supplyScrapCost: 15
+  _supplyGold: 5
+  _supplyEnergy: 25
+  _supplyCooldown: 8

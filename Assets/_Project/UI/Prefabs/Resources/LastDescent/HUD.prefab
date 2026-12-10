@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3548547618531818401
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3548547618531818402}
+  - component: {fileID: 3548547618531818403}
+  m_Layer: 5
+  m_Name: HUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &3548547618531818402
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3548547618531818401}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &3548547618531818403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3548547618531818401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c72b604d4a80df4796872cb5d142d7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LastDescent.UI::LastDescent.UI.HudRoot
+  font: {fileID: 11400000, guid: bd11aa08fd391cc43b38289a66c64fb8, type: 2}
+  bitmapShader: {fileID: 4800000, guid: 580d65c6712e4030bbe0b0aaa10829f7, type: 3}
+  shardBag: {fileID: 6301079675632504796, guid: 2325a989e8095f746ac6bd3b2e03954c, type: 3}
+  reviveRing: {fileID: 21300000, guid: e00bb21d487e497e89fd68fc03b4d6e7, type: 3}
+  warningVignette: {fileID: 21300000, guid: 212a06dbfc8248339c42e579517a5f4f, type: 3}
+  inputActions: {fileID: -944628639613478452, guid: 7bbc5f701a33b4d60b6aeb072663c41e, type: 3}
+  healthFrame: {fileID: 4601377509044463929, guid: ed08f652b64e9574c9d54b610be571fe, type: 3}
+  mapFrame: {fileID: 630945194741855213, guid: 25266f197f601554393d6c19c78264ba, type: 3}
+  potionIcon: {fileID: 21300000, guid: 757e4929f9f84de3b32de8a0248671d0, type: 3}
+  goldIcon: {fileID: 21300000, guid: 3ea18b4ba1fba481e85e10e3514bbe00, type: 3}
+  idleSlot: {fileID: 4694888639889713612, guid: 1db07edbc42b2d146bdda237aeff2797, type: 3}
+  activeSlot: {fileID: 5108295879174209211, guid: d94d312a5754b8d4d817f8489a527668, type: 3}
+  skillSlot: {fileID: -2865396959271871533, guid: 731ed2d2863cd4448bd4183a077f89e4, type: 3}
+  unavailableSlot: {fileID: -6754385669753107084, guid: 65611c275a7753e439f196b9a06bc3da, type: 3}
+  portraits:
+  - {fileID: -3755856009132881721, guid: c292d163f8e676f4bab758c54adfec61, type: 3}
+  - {fileID: 7450984507671685880, guid: cdbe0ff97d892d944a0db61af2fdc881, type: 3}
+  - {fileID: 7577682641332162416, guid: 112632802e2852745b9aeedb1be44689, type: 3}
+  - {fileID: -7098424889095457212, guid: f11cd0ad22f95454d882417cde65fc5a, type: 3}
+  shards:
+  - {fileID: -1978510584108944082, guid: 4e49021717b87354695cdb531a8de4d9, type: 3}
+  - {fileID: 125488152790325829, guid: a595f6312b74e3041b9147905e671787, type: 3}
+  - {fileID: -8103054121519029763, guid: a4f87c4b97b63dd4ca58c6b8c7388a0c, type: 3}
+  - {fileID: 5588215079705206914, guid: 1ac4ef438c8a91f41be2c34a19a24d44, type: 3}
+  emptyShards:
+  - {fileID: -2304149070954015898, guid: cef8bff55d24a7843b3a03396b2df2fe, type: 3}
+  - {fileID: 1640071904515731655, guid: b5b562453f6506848a6dd53f159dffdd, type: 3}
+  - {fileID: -7847694085617941487, guid: 52610272d28ee174e846d9f69ede0ff7, type: 3}
+  - {fileID: -3682451855439986658, guid: f6741c16876b5eb47b1518cdd2b7858a, type: 3}
+  shardEffects:
+  - {fileID: 6826690294618140240, guid: 1ad9a4bacd84d6b4ca25394429a0f9c1, type: 3}
+  - {fileID: 8162476221356199034, guid: e27c59215bc06de4a8f9d97fa1051e43, type: 3}
+  - {fileID: -9181615734765728990, guid: 5161764a5e512ce42877b60d475cf84b, type: 3}
+  - {fileID: -6927031650009575425, guid: 3e22ef21ba743f946b90815927ebbf4f, type: 3}

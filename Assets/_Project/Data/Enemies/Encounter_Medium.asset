@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66df50b40d81e4bb9af20720b7188e3f, type: 3}
+  m_Name: Encounter_Medium
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EncounterDefinition
+  _tier: 2
+  _waves:
+  - {fileID: 11400000, guid: a73df59e2183446efb0e066fde404dba, type: 2}
+  - {fileID: 11400000, guid: 9d1a108b1097c4e2692e0dafc0e348ce, type: 2}
+  - {fileID: 11400000, guid: 1166e8f7ea2ed4e9f9283fb9ce441df9, type: 2}
+  _firstWaveDelay: 0.8
+  _delayBetweenWaves: 3
+  _nextWaveAtAlive: 1

@@ -56,3 +56,6 @@ production/session-state/
 .claude/agent-memory/
 .claude/worktrees/
 docs/consistency-failures.md
+
+# Cloudflare wrangler local cache
+.wrangler/

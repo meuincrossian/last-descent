@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6551d06e376984514886822500be8f65, type: 3}
+  m_Name: Enemy_Goblin_Dagger
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.EnemyDefinition
+  _displayName: Goblin Cutthroat
+  _attackFx: claw-swipe
+  _deathFx: 
+  _prefab: {fileID: 4841625569070055519, guid: 0c123ea9478e14b5ca7a546b9e826970, type: 3}
+  _visualPrefab: {fileID: 910000023, guid: cf2ceb3623dc41c69505e615f56ad788, type: 3}
+  _animatorController: {fileID: 9100000, guid: 7a44ef5809ddfd34ab612ac6fd615eb9, type: 2}
+  _tiers: 15
+  _maxHealth: 30
+  _moveSpeed: 3.3
+  _acceleration: 30
+  _knockbackResistance: 0.1
+  _stunKnockbackThreshold: 5
+  _stunDuration: 0.45
+  _aggroRadius: 8
+  _corridorAggroRadius: 3.5
+  _attackType: 0
+  _attackDamage: 4.8
+  _attackKnockback: 2.5
+  _attackRange: 0.9
+  _meleeHitRadius: 0.6
+  _cooldown: 0.85
+  _windup: 0.3
+  _recover: 0.3
+  _lungeImpulse: 0
+  _projectile:
+    Prefab: {fileID: 0}
+    Speed: 8
+    Lifetime: 2
+    Count: 1
+    SpreadDegrees: 0
+    MuzzleOffset: {x: 0, y: 0.45}
+  _contactDamage: 0
+  _contactInterval: 0.8
+  _deathDuration: 0.8
+  _goldValue: 10
+  _goldPickup: {fileID: 3999227797261914590, guid: 170712b5a19e44d788c71289c4b1ca6a, type: 3}
+  _scrapValue: 8
+  _dropTable:
+  - Label: Energy orb (Attacker ammo)
+    PickupPrefab: {fileID: 5981856862181406124, guid: 8c3add677b78f459cb25fbf9c39f2d27, type: 3}
+    Chance: 0.35
+    MinCount: 1
+    MaxCount: 2
+  - Label: Health potion
+    PickupPrefab: {fileID: 992356249228858250, guid: f2c8b49ab1a824c46b336dd6b4fc79ba, type: 3}
+    Chance: 0.04
+    MinCount: 1
+    MaxCount: 1
+  - Label: Weapon / trap item
+    PickupPrefab: {fileID: 0}
+    Chance: 0.02
+    MinCount: 1
+    MaxCount: 1

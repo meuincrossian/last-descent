@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77a4e0dc417c449828bbe8c4cc2b8d11, type: 3}
+  m_Name: Pressure_Medium
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Enemies.CorridorPressureDefinition
+  _pool:
+  - Enemy: {fileID: 11400000, guid: 4bb494f6e6e564cce81cbf138461a6f4, type: 2}
+    Weight: 2
+    Cost: 1
+    MaxPerWave: 0
+  - Enemy: {fileID: 11400000, guid: 9a35c7dfb024a410288dc8a887ccca85, type: 2}
+    Weight: 2
+    Cost: 1
+    MaxPerWave: 0
+  - Enemy: {fileID: 11400000, guid: fe9d5208b1b91441fbab2005289f8289, type: 2}
+    Weight: 1.5
+    Cost: 1
+    MaxPerWave: 0
+  - Enemy: {fileID: 11400000, guid: b0d7c3bc7631345aaa3abbbd4fb324ff, type: 2}
+    Weight: 0.7
+    Cost: 1
+    MaxPerWave: 0
+  _trickle:
+    TotalCount: 12
+    StartDelay: 4
+    StartInterval: 7
+    EndInterval: 4
+    MinBurst: 1
+    MaxBurst: 2
+    MaxAlive: 6

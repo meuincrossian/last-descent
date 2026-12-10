@@ -1,0 +1,13 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: spawn_pillar_loop_crystal
+  m_Controller: {fileID: 9100000, guid: 4b4067c10745b6f4ab8bcc72c9c66b2c, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 26bbc17656b21944fac50909744e692e, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 6d3b7552fca5cf94593beca3c899de38, type: 2}

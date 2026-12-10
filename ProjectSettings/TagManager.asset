@@ -3,7 +3,8 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 3
-  tags: []
+  tags:
+  - SealCore
   layers:
   - Default
   - TransparentFX
@@ -13,23 +14,23 @@ TagManager:
   - UI
   - 
   - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Wall
+  - Cover
+  - Obstacle
+  - Hazard
+  - Door
+  - Walkable
+  - Player
+  - Enemy
+  - Projectile
+  - PlayerProjectile
+  - EnemyProjectile
+  - Trap
+  - Layer 1
+  - Layer 2
+  - Layer 3
+  - Pickup
+  - RoomTrigger
   - 
   - 
   - 
@@ -40,6 +41,30 @@ TagManager:
   m_SortingLayers:
   - name: Default
     uniqueID: 0
+    locked: 0
+  - name: Layer 1
+    uniqueID: 2425651459
+    locked: 0
+  - name: Layer 2
+    uniqueID: 4250941897
+    locked: 0
+  - name: Layer 3
+    uniqueID: 4189426099
+    locked: 0
+  - name: Floor
+    uniqueID: 1776489660
+    locked: 0
+  - name: Objects
+    uniqueID: 1799324542
+    locked: 0
+  - name: FX
+    uniqueID: 3207510391
+    locked: 0
+  - name: Overhead
+    uniqueID: 2981775533
+    locked: 0
+  - name: UI
+    uniqueID: 1056677900
     locked: 0
   m_RenderingLayers:
   - Default

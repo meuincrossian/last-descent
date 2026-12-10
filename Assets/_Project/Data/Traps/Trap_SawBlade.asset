@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38e576db5f362433b9e596ac1264540f, type: 3}
+  m_Name: Trap_SawBlade
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Traps.TrapDefinition
+  _id: trap.sawblade
+  _displayName: "L\u01B0\u1EE1i c\u01B0a"
+  _description: A spinning blade runs back and forth along a 3-cell rail.
+  _icon: {fileID: 21300000, guid: 3b380994e07d95e45b42ff8ee66f4e39, type: 3}
+  _price: 35
+  _rarity: 0
+  _rollWeight: 1
+  _prefab: {fileID: 8651656168945801384, guid: d26abb96573c4477287f6e61818600c3, type: 3}
+  _ghostSprite: {fileID: 21300000, guid: 3b380994e07d95e45b42ff8ee66f4e39, type: 3}
+  _footprint:
+  - {x: -1, y: 0}
+  - {x: 0, y: 0}
+  - {x: 1, y: 0}
+  _scrapCost: 35
+  _sellRefund: 0.5
+  _levels:
+  - Damage: 6
+    Cooldown: 0.35
+    Range: 0
+    SlowFactor: 1
+    Duration: 0
+    Speed: 2.4
+    Tint: {r: 1, g: 1, b: 1, a: 1}
+    Scale: 1
+  - Damage: 9
+    Cooldown: 0.35
+    Range: 0
+    SlowFactor: 1
+    Duration: 0
+    Speed: 2.8
+    Tint: {r: 1, g: 0.93, b: 0.82, a: 1}
+    Scale: 1.06
+  - Damage: 13
+    Cooldown: 0.3
+    Range: 0
+    SlowFactor: 1
+    Duration: 0
+    Speed: 3.2
+    Tint: {r: 1, g: 0.82, b: 0.62, a: 1}
+    Scale: 1.12
+  _blocksMovement: 0

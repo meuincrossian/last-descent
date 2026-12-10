@@ -1,0 +1,15 @@
+{
+    "name": "LastDescent.Tests.EditMode",
+    "rootNamespace": "LastDescent.Tests",
+    "references": [
+        "LastDescent.Runtime",
+        "Unity.Netcode.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "autoReferenced": false
+}
