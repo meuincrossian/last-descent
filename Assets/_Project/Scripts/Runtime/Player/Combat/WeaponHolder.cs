@@ -26,9 +26,11 @@ namespace LastDescent.Player
         [Tooltip("Networked prefab with a WeaponPickup, spawned when a weapon is replaced.")]
         [SerializeField] private WeaponPickup _weaponPickupPrefab;
         [SerializeField, Min(0)] private int _maxEnergy = 180;
-        [Tooltip("Damage bonus per Trader upgrade level (0.2 = +20% per level).")]
-        [SerializeField, Min(0f)] private float _upgradeDamagePerLevel = 0.2f;
+        [Tooltip("Damage bonus per Trader upgrade level (0.5 = +50% per level).")]
+        [SerializeField, Min(0f)] private float _upgradeDamagePerLevel = 0.5f;
         [SerializeField, Min(0)] private int _startEnergy = 180;
+        [Tooltip("Energy regained per second while below the cap, so a gun user is never left unable to shoot.")]
+        [SerializeField, Min(0f)] private float _energyRegenPerSecond = 5f;
 
         private readonly NetworkVariable<FixedString64Bytes> _slot0 = new();
         private readonly NetworkVariable<FixedString64Bytes> _slot1 = new();
@@ -193,6 +195,15 @@ namespace LastDescent.Player
         {
             if (!IsServer) return;
             _energy.Value = EnergyRules.Add(_energy.Value, amount, _maxEnergyVar.Value);
+        }
+
+        private float _energyRegenCarry;
+
+        private void Update()
+        {
+            if (!IsServer || !IsSpawned || _energy.Value >= _maxEnergyVar.Value) { _energyRegenCarry = 0f; return; }
+            _energyRegenCarry = EnergyRules.Regen(_energyRegenCarry, _energyRegenPerSecond, Time.deltaTime, out int whole);
+            if (whole > 0) ServerAddEnergy(whole);
         }
 
         /// <summary>True if energy is below the cap.</summary>

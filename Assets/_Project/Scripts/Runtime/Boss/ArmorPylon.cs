@@ -13,7 +13,7 @@ namespace LastDescent.Boss
     /// minions and stay as dark rubble.
     /// </summary>
     [RequireComponent(typeof(Health))]
-    public class ArmorPylon : NetworkBehaviour
+    public class ArmorPylon : NetworkBehaviour, IAimPriority
     {
         /// <summary>Pylon lifecycle.</summary>
         public enum PylonState : byte { Dormant = 0, Active = 1, Destroyed = 2 }
@@ -45,6 +45,8 @@ namespace LastDescent.Boss
         public PylonState State => _state.Value;
         /// <summary>True while it still feeds armor.</summary>
         public bool IsActive => _state.Value == PylonState.Active;
+        /// <inheritdoc/>
+        public int AimPriority => IsActive ? 1 : 0;
         /// <summary>Armor slice index assigned by the Guardian.</summary>
         public int Slot { get; private set; } = -1;
 

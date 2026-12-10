@@ -85,6 +85,19 @@ namespace LastDescent.Player
 
         /// <summary>How many shots <paramref name="energy"/> pays for (int.MaxValue for free weapons).</summary>
         public static int ShotsLeft(int energy, int cost) => cost <= 0 ? int.MaxValue : Mathf.Max(0, energy) / cost;
+
+        /// <summary>
+        /// Passive regeneration. Adds <paramref name="perSecond"/> × <paramref name="dt"/> to the fractional
+        /// <paramref name="carry"/> and moves whole points into <paramref name="whole"/>. Returns the new carry.
+        /// </summary>
+        public static float Regen(float carry, float perSecond, float dt, out int whole)
+        {
+            whole = 0;
+            if (perSecond <= 0f || dt <= 0f) return carry;
+            carry += perSecond * dt;
+            whole = Mathf.FloorToInt(carry);
+            return carry - whole;
+        }
     }
 
     /// <summary>Deterministic pellet directions so the server and every client draw the same spread.</summary>
@@ -123,11 +136,13 @@ namespace LastDescent.Player
         public readonly bool IsAlive;
         /// <summary>Is it hostile to the shooter.</summary>
         public readonly bool IsHostile;
+        /// <summary>Higher wins over nearer: boss-fight objectives (pylons, the boss) beat minions.</summary>
+        public readonly int Priority;
 
         /// <summary>Create a candidate.</summary>
-        public AimCandidate(Vector2 position, bool isAlive, bool isHostile)
+        public AimCandidate(Vector2 position, bool isAlive, bool isHostile, int priority = 0)
         {
-            Position = position; IsAlive = isAlive; IsHostile = isHostile;
+            Position = position; IsAlive = isAlive; IsHostile = isHostile; Priority = priority;
         }
     }
 
@@ -135,22 +150,27 @@ namespace LastDescent.Player
     public static class AutoAimSelector
     {
         /// <summary>
-        /// Index of the nearest living hostile candidate within <paramref name="range"/> that passes
-        /// <paramref name="hasLineOfSight"/> (may be null = always visible). Returns -1 if none.
+        /// Index of the living hostile candidate within <paramref name="range"/> that passes
+        /// <paramref name="hasLineOfSight"/> (may be null = always visible): highest <see cref="AimCandidate.Priority"/>
+        /// first, nearest among equals. Returns -1 if none.
         /// </summary>
         public static int SelectTarget(Vector2 origin, IReadOnlyList<AimCandidate> candidates, float range,
             Func<Vector2, Vector2, bool> hasLineOfSight)
         {
             int best = -1;
-            float bestSq = range * range;
+            int bestPriority = int.MinValue;
+            float bestSq = float.MaxValue;
+            float rangeSq = range * range;
             for (int i = 0; i < candidates.Count; i++)
             {
                 var c = candidates[i];
                 if (!c.IsAlive || !c.IsHostile) continue;
                 float sq = (c.Position - origin).sqrMagnitude;
-                if (sq > bestSq) continue;
+                if (sq > rangeSq) continue;
+                if (c.Priority < bestPriority || (c.Priority == bestPriority && sq >= bestSq)) continue;
                 if (hasLineOfSight != null && !hasLineOfSight(origin, c.Position)) continue;
                 best = i;
+                bestPriority = c.Priority;
                 bestSq = sq;
             }
             return best;

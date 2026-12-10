@@ -338,9 +338,11 @@ namespace LastDescent.UI
         {
             if (ReferenceEquals(_guardian, guardian)) return;
             if (_guardian && _guardian.Health) _guardian.Health.Changed -= BossHealthChanged;
+            if (_guardian) _guardian.ArmorChanged -= BossArmorChanged;
             _guardian = guardian;
             if (!_guardian || !_guardian.Health) return;
             _guardian.Health.Changed += BossHealthChanged;
+            _guardian.ArmorChanged += BossArmorChanged;
             BossHealthChanged(_guardian.Health.Current, _guardian.Health.Max);
         }
 
@@ -349,7 +351,19 @@ namespace LastDescent.UI
         private void BossHealthChanged(float current, float max)
         {
             _bossHealth.Set(max > 0 ? current / max : 0);
-            _bossText.text = $"{Mathf.CeilToInt(Mathf.Max(0, current))}/{Mathf.RoundToInt(max)}";
+            RefreshBossText();
+        }
+
+        // Pylon armor soaks hits before HP: show it on the bar, otherwise shots look like they do nothing.
+        private void BossArmorChanged(float fraction, int pylons) => RefreshBossText();
+
+        private void RefreshBossText()
+        {
+            if (!_guardian || !_guardian.Health) return;
+            float current = _guardian.Health.Current, max = _guardian.Health.Max;
+            string hp = $"{Mathf.CeilToInt(Mathf.Max(0, current))}/{Mathf.RoundToInt(max)}";
+            float armor = _guardian.ArmorFraction;
+            _bossText.text = armor > 0.005f ? $"{hp}   ARMOR {Mathf.CeilToInt(armor * 100f)}% - BREAK THE PYLONS" : hp;
         }
 
         private void SetBossVisible(bool visible)

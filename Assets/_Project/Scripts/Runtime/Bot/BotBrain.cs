@@ -24,6 +24,7 @@ namespace LastDescent.Bot
         private IPlayerAvatar _avatar;
         private Health _health;
         private Wallet _wallet;
+        private LastDescent.Player.WeaponHolder _holder;
 
         private BotSenses _senses;
         private BotNavigator _nav;
@@ -54,6 +55,7 @@ namespace LastDescent.Bot
             _avatar = GetComponent<IPlayerAvatar>();
             _health = _avatar?.Health ? _avatar.Health : GetComponent<Health>();
             _wallet = _avatar?.Wallet ? _avatar.Wallet : GetComponent<Wallet>();
+            _holder = GetComponent<LastDescent.Player.WeaponHolder>();
             if (!_settings) _settings = ScriptableObject.CreateInstance<BotSettings>();
 
             _senses = new BotSenses(gameObject, _settings);
@@ -161,8 +163,8 @@ namespace LastDescent.Bot
                 case BotState.Kite: Kite(); break;
                 case BotState.Loot: Loot(); break;
                 case BotState.Revive: Revive(); break;
-                case BotState.AttackBoss: Engage(_senses.Boss); break;
-                case BotState.AttackPylon: Engage(_senses.NearestPylon, 2.5f); break;
+                case BotState.AttackBoss: Engage(_senses.Boss, structure: true); break;
+                case BotState.AttackPylon: Engage(_senses.NearestPylon, 2.5f, structure: true); break;
             }
         }
 
@@ -260,14 +262,17 @@ namespace LastDescent.Bot
             FireIfEnemyInRange();
         }
 
-        private void Engage(Health target, float range = -1f)
+        private void Engage(Health target, float range = -1f, bool structure = false)
         {
             if (!target) { Fight(); return; }
             Vector2 t = target.transform.position;
-            if (range > 0f) GoTo(t, range);
+            if (IsMelee) GoTo(t, Mathf.Min(0.9f, AttackRange * 0.6f)); // a dagger has to touch the pylon
+            else if (range > 0f) GoTo(t, Mathf.Min(range, AttackRange * 0.8f));
             else KeepRange(t);
             Aim(t);
-            _intent.SetFire(Vector2.Distance(Pos, t) <= _settings.FireRange);
+            // Pylons and the boss are big: their colliders reach well past their pivot.
+            float reach = AttackRange + (structure ? 1f : 0f);
+            _intent.SetFire(Vector2.Distance(Pos, t) <= reach);
         }
 
         // ---------------------------------------------------------------- reflexes
@@ -307,6 +312,7 @@ namespace LastDescent.Bot
         private void KeepRange(Vector2 enemy)
         {
             float d = Vector2.Distance(Pos, enemy);
+            if (IsMelee) { GoTo(enemy, AttackRange * 0.6f); return; } // melee closes in instead of kiting
             if (d > _settings.PreferredRange) GoTo(enemy, _settings.PreferredRange);
             else if (d < _settings.KiteDistance) _manualMove = _nav.SteerAway(Pos, enemy);
             else
@@ -319,9 +325,22 @@ namespace LastDescent.Bot
 
         private void Aim(Vector2 at) => _intent.SetPointer(at);
 
+        /// <summary>Reach of the weapon in hand: melee range for blades, gun range capped by FireRange.</summary>
+        private float AttackRange
+        {
+            get
+            {
+                var d = _holder ? _holder.ActiveDefinition : null;
+                if (!d) return _settings.FireRange;
+                return d.IsRanged ? Mathf.Min(_settings.FireRange, d.Range) : d.Range;
+            }
+        }
+
+        private bool IsMelee => _holder && _holder.ActiveDefinition && !_holder.ActiveDefinition.IsRanged;
+
         private void FireIfEnemyInRange()
         {
-            bool inRange = _senses.NearestEnemy && _senses.NearestEnemyDistance <= _settings.FireRange;
+            bool inRange = _senses.NearestEnemy && _senses.NearestEnemyDistance <= AttackRange + (IsMelee ? 0.4f : 0f);
             if (inRange) Aim(_senses.NearestEnemy.transform.position);
             _intent.SetFire(inRange);
         }

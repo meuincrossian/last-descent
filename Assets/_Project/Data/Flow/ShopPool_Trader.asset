@@ -16,9 +16,6 @@ MonoBehaviour:
   - Item: {fileID: 11400000, guid: 6bc0bf36024364e939c90066fd5c7946, type: 2}
     Restocks: 0
     PriceOverride: 0
-  - Item: {fileID: 11400000, guid: 89db462bb528047009eb27b446d8c838, type: 2}
-    Restocks: 0
-    PriceOverride: 0
   - Item: {fileID: 11400000, guid: d8e5caf4cbc6c46b980660bf193f88e6, type: 2}
     Restocks: 0
     PriceOverride: 0
