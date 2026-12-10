@@ -16,7 +16,7 @@ namespace LastDescent.Flow
         [Tooltip("Art pack Merchant prefab (Assets/LastDescentCharacterPack/Prefabs/Merchant.prefab).")]
         [SerializeField] private GameObject _merchantVisual;
         [Tooltip("Gold for each weapon upgrade, in order (3 entries = 3 upgrades max). Pressing E on the Trader upgrades the weapon in hand.")]
-        [SerializeField] private int[] _weaponUpgradeCosts = { 40, 70, 100 };
+        [SerializeField] private int[] _weaponUpgradeCosts = { 30, 50, 80 };
         [Tooltip("Fixed seed for testing; -1 = random each run.")]
         [SerializeField] private int _seed = -1;
 

@@ -17,7 +17,7 @@ namespace LastDescent.Boss
     /// The fight clock (<see cref="BossTimeline"/>) starts pylon spawns at 10 s and escalates at 30 s.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(Rigidbody2D))]
-    public class Guardian : NetworkBehaviour, IBossAttackHost
+    public class Guardian : NetworkBehaviour, IBossAttackHost, IAimPriority
     {
         [SerializeField] private BossDefinition _definition;
         [Tooltip("The four pylons, in slot order. Set by BossSceneWiring.")]
@@ -64,6 +64,8 @@ namespace LastDescent.Boss
         public BossDefinition Definition => _definition;
         /// <summary>True once the fight was requested.</summary>
         public bool IsEngaged => _engaged.Value;
+        /// <inheritdoc/>
+        public int AimPriority => _engaged.Value ? 1 : 0;
         /// <summary>Armor fraction (synced).</summary>
         public float ArmorFraction => _armorFraction.Value;
         /// <summary>Current attack state (server).</summary>

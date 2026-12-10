@@ -26,7 +26,7 @@ MonoBehaviour:
   SearchRadius: 16
   InteractDistance: 1.2
   ReviveDistance: 0.9
-  PotionHealthFraction: 0.35
+  PotionHealthFraction: 0.45
   PotionCooldown: 8
   DodgeRadius: 2
   DodgeCooldown: 1.5

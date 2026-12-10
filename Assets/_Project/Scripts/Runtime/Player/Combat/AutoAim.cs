@@ -75,7 +75,8 @@ namespace LastDescent.Player
                 var d = Hits[i].GetComponentInParent<IDamageable>();
                 if (d == null || _targets.Contains(d.transform)) continue;
                 _targets.Add(d.transform);
-                _candidates.Add(new AimCandidate((Vector2)d.transform.position + Vector2.up * _eyeHeight, d.IsAlive, d.Team == Team.Enemy));
+                int priority = Hits[i].GetComponentInParent<IAimPriority>()?.AimPriority ?? 0;
+                _candidates.Add(new AimCandidate((Vector2)d.transform.position + Vector2.up * _eyeHeight, d.IsAlive, d.Team == Team.Enemy, priority));
             }
             int best = AutoAimSelector.SelectTarget(origin, _candidates, range, HasLineOfSight);
             return best >= 0 ? _targets[best] : null;

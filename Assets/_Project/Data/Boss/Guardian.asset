@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 87c12a86f115545479e5bd3bb49215a0, type: 3}
   m_Name: Guardian
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Boss.BossDefinition
-  _maxHealth: 1500
+  _maxHealth: 1000
   _moveSpeed: 2.2
   _preferredDistance: 2.5
   _contactDamage: 8
@@ -22,11 +22,11 @@ MonoBehaviour:
   _phase2Tempo: 0.75
   _phase2MoveSpeedMultiplier: 1.25
   _phase2ExtraProjectiles: 3
-  _armorPerPylon: 90
-  _escalationArmorPerPylon: 60
-  _armorRegenPerPylonPerSecond: 6
-  _armorRegenDelay: 4
-  _pylonMaxHealth: 200
+  _armorPerPylon: 50
+  _escalationArmorPerPylon: 0
+  _armorRegenPerPylonPerSecond: 2
+  _armorRegenDelay: 6
+  _pylonMaxHealth: 120
   _firstSpawnsTime: 10
   _escalationTime: 30
   _enrageTime: 240

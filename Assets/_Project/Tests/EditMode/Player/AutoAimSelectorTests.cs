@@ -32,6 +32,21 @@ namespace LastDescent.Tests.Player
         }
 
         [Test]
+        public void PriorityTarget_BeatsNearerMinion()
+        {
+            // A pylon 6 m away must win over a minion standing 1 m away (boss fight objective first).
+            var list = new List<AimCandidate> { Enemy(1, 0), new(new Vector2(6, 0), true, true, priority: 1) };
+            Assert.AreEqual(1, AutoAimSelector.SelectTarget(Vector2.zero, list, 8f, null));
+        }
+
+        [Test]
+        public void PriorityTarget_OutOfRange_FallsBackToNearestMinion()
+        {
+            var list = new List<AimCandidate> { Enemy(2, 0), new(new Vector2(12, 0), true, true, priority: 1) };
+            Assert.AreEqual(0, AutoAimSelector.SelectTarget(Vector2.zero, list, 8f, null));
+        }
+
+        [Test]
         public void ReturnsMinusOne_WhenNothingInRange()
         {
             var list = new List<AimCandidate> { Enemy(10, 0) };
