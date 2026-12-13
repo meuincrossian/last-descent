@@ -76,10 +76,12 @@ namespace LastDescent.UI
             bool live = _voice.InChannel;
             Paint(_micIcon, _micSlash, live && _voice.State.Transmitting);
             Paint(_headsetIcon, _headsetSlash, live && _voice.State.HeadsetOn);
-            string text = live ? (_voice.State.Transmitting ? "V: MIC ON" : "V: MIC OFF")
-                : string.IsNullOrEmpty(_voice.LastError) ? "VOICE CONNECTING - ALLOW THE MIC IF ASKED" : "VOICE OFF - ALLOW THE MIC, THEN RELOAD";
+            string text = live
+                ? (_voice.MicBlocked ? "MIC BLOCKED - ALLOW IT IN THE BROWSER, RELOAD (YOU CAN HEAR)"
+                    : _voice.State.Transmitting ? "V: MIC ON" : "V: MIC OFF")
+                : string.IsNullOrEmpty(_voice.LastError) ? "CLICK ALLOW FOR THE MIC - CONNECTING VOICE" : "VOICE OFF - ALLOW THE MIC, THEN RELOAD";
             if (_status.text != text) _status.text = text;
-            _status.color = live || string.IsNullOrEmpty(_voice.LastError) ? Off : Slash;
+            _status.color = (live && !_voice.MicBlocked) || (!live && string.IsNullOrEmpty(_voice.LastError)) ? Off : Slash;
         }
 
         // Small caption under the two buttons.
