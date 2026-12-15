@@ -9,8 +9,10 @@ the loader's decompression fallback still unpacks the Brotli data in the browser
 Run after RemoteRunner.BuildWebGL (tools/deploy-web.sh does). Safe to run twice: an already split build is left alone.
 Usage: python3 -I tools/split-web-data.py [Builds/Web]
 """
+import hashlib
 import json
 import os
+import re
 import sys
 
 PART_BYTES = 20 * 1024 * 1024  # under the 25 MiB per-file limit, with room for the file to grow
@@ -56,6 +58,28 @@ JOIN_CALL = """        loadingContainer.style.display = "block";
 """
 
 
+def stamp(web):
+    """Add ?v=<content hash> to every build file URL in index.html (loader, framework, code, data parts).
+
+    The host lets browsers keep old copies until they revalidate; a page that mixes files of two builds fails
+    (e.g. an old loader with new code). Versioned URLs make each page load one consistent build.
+    """
+    build = os.path.join(web, "Build")
+    index = os.path.join(web, "index.html")
+    html = open(index, encoding="utf-8").read()
+    for name in sorted(os.listdir(build)):
+        if not (name.endswith(".js") or name.endswith(".unityweb") or name.startswith("Web.data.part")):
+            continue
+        digest = hashlib.sha1(open(os.path.join(build, name), "rb").read()).hexdigest()[:10]
+        # "/Web.loader.js" + optional old ?v=..., or "Web.data.part1.bin" inside the parts list
+        html, n = re.subn(re.escape(name) + r'(\?v=[0-9a-f]+)?(?=")', f"{name}?v={digest}", html)
+        if n == 0 and not name.endswith(DATA):
+            print(f"split-web-data: {name} is not referenced by index.html", file=sys.stderr)
+    with open(index, "w", encoding="utf-8") as f:
+        f.write(html)
+    print("split-web-data: file URLs stamped with content hashes")
+
+
 def main():
     web = sys.argv[1] if len(sys.argv) > 1 else "Builds/Web"
     build = os.path.join(web, "Build")
@@ -65,7 +89,8 @@ def main():
     if not os.path.exists(data):
         html = open(index, encoding="utf-8").read()
         if MARKER in html:
-            print("split-web-data: already split, nothing to do")
+            print("split-web-data: already split")
+            stamp(web)
             return 0
         print(f"split-web-data: {data} is missing and index.html is not patched", file=sys.stderr)
         return 1
@@ -103,6 +128,7 @@ def main():
 
     os.remove(data)
     print(f"split-web-data: {size} bytes -> {len(parts)} parts: {', '.join(parts)}")
+    stamp(web)
     return 0
 
 

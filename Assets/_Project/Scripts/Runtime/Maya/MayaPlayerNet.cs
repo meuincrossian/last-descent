@@ -37,6 +37,9 @@ namespace LastDescent.Maya
         private const float SkinPixelsPerUnit = 72f;            // as Player.prefab's PlayerVisuals
         private static readonly Vector2 SkinPivot = new(0.5f, 1f / 6f);
         private const float WalkFps = 8f;
+        // The hunter is ~46 px of a 72 px frame (0.64 units); this map's old sprite was ~1.1 units (1 tile = 1 unit).
+        // Scale only the picture so the character is as tall as before; the collider is unchanged.
+        private const float SkinScale = 1.75f;
         private const float InteractReach = 1.4f;              // map 1's Interactor reach
         private HunterSkinSheet _sheet;
         private Facing _facing = Facing.Front;
@@ -94,6 +97,7 @@ namespace LastDescent.Maya
             _sheet = new HunterSkinSheet(_skin, SkinPixelsPerUnit, SkinPivot);
             // The sheet's pivot is at the feet, which is where this object stands (the old sprite was centred above).
             _player.body.transform.localPosition = Vector3.zero;
+            _player.body.transform.localScale = new Vector3(SkinScale, SkinScale, 1f);
             _player.body.sprite = _sheet.Get(_facing, -1);
         }
 
