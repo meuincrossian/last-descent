@@ -25200,7 +25200,7 @@ MonoBehaviour:
   interactOffset: {x: 0, y: 0.5}
   onlyPlayer: -1
   lockedPrompt: "Can't use this"
-  text: "You are PLAYER 2 (arrow keys, Enter). Your partner is locked in the Jaguar Cell. Pull the lever to open their door."
+  text: "You are PLAYER 2 (move WASD, use E or F). Your partner is locked in the Jaguar Cell. Pull the lever to open their door."
 --- !u!61 &706205330
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -273619,7 +273619,7 @@ MonoBehaviour:
   interactOffset: {x: 0, y: 0.5}
   onlyPlayer: -1
   lockedPrompt: "Can't use this"
-  text: "You are PLAYER 1 (WASD, E). Your partner is locked in the Xibalba Crypt. Pull the lever to open their door - your own cell only opens from the other side."
+  text: "You are PLAYER 1 (move WASD, use E or F). Your partner is locked in the Xibalba Crypt. Pull the lever to open their door - your own cell only opens from the other side."
 --- !u!61 &1334706184
 BoxCollider2D:
   m_ObjectHideFlags: 0
