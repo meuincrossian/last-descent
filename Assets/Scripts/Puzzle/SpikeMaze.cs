@@ -70,7 +70,7 @@ namespace AncientDungeon.Puzzle
             _spike.transform.position = new Vector3(cell.x + 0.5f, cell.y + 0.5f, 0f);
             _spike.enabled = true;
             if (p.body) p.body.color = new Color(1f, 0.45f, 0.45f);
-            PuzzleGame.Toast("Bẫy gai! Quay lại đầu hành lang.", 2.5f);
+            PuzzleGame.Toast("Spike trap! Back to the start of the corridor.", 2.5f);
             yield return new WaitForSeconds(freezeTime);
             if (p.Body) p.Body.position = checkpoint;
             p.transform.position = checkpoint;

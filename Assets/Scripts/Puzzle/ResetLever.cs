@@ -13,7 +13,7 @@ namespace AncientDungeon.Puzzle
         public override void Interact()
         {
             PushBlock.ResetGroup(group);
-            PuzzleGame.Toast("Các khối đá đã trở về chỗ cũ.", 2.5f);
+            PuzzleGame.Toast("The blocks are back in place.", 2.5f);
             StopAllCoroutines();
             StartCoroutine(Flick());
         }

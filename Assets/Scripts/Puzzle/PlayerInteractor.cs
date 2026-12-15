@@ -7,9 +7,9 @@ namespace AncientDungeon.Puzzle
     [RequireComponent(typeof(TopDownPlayer))]
     public class PlayerInteractor : MonoBehaviour
     {
-        public float radius = 1.15f;
+        public float radius = 1.4f;   // map 1's interact reach
         public Key key = Key.E;
-        public Key altKey = Key.Space;
+        public Key altKey = Key.F;
         public string keyLabel = "E";
 
         /// <summary>Online play: when set, a use is handed to this (sent to the server) instead of happening here.</summary>
@@ -38,7 +38,7 @@ namespace AncientDungeon.Puzzle
                 PuzzleGame.SetPrompt(_player.playerIndex, theirs.lockedPrompt);
                 return;
             }
-            PuzzleGame.SetPrompt(_player.playerIndex, best ? $"[{keyLabel}] {best.prompt}" : null);
+            PuzzleGame.SetPrompt(_player.playerIndex, best ? $"[{keyLabel}]  {best.prompt}" : null);
             if (best && !_player.Frozen && Pressed())
             {
                 if (SendUse != null) SendUse(best);

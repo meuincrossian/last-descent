@@ -2,6 +2,7 @@ using AncientDungeon;
 using AncientDungeon.Puzzle;
 using LastDescent.Core;
 using LastDescent.Net;
+using LastDescent.Player;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -28,6 +29,18 @@ namespace LastDescent.Maya
         private const float TeleportDistance = 3f;
 
         private static readonly MayaPlayerNet[] s_players = new MayaPlayerNet[2];
+
+        // Map 1's lobby "villager" look before the roles: Hunter_A for P1 (the host), Hunter_B for P2 (the guest),
+        // the same skins the two players wear in map 1 (PlayerAvatar.LobbySkin). 3 x 4 sheet: idle + walk, 4 facings.
+        [Tooltip("Map 1 lobby skin sheet (LastDescentLobby/Sprites/Hunter_A or Hunter_B).")]
+        [SerializeField] private Texture2D _skin;
+        private const float SkinPixelsPerUnit = 72f;            // as Player.prefab's PlayerVisuals
+        private static readonly Vector2 SkinPivot = new(0.5f, 1f / 6f);
+        private const float WalkFps = 8f;
+        private const float InteractReach = 1.4f;              // map 1's Interactor reach
+        private HunterSkinSheet _sheet;
+        private Facing _facing = Facing.Front;
+        private float _walkClock;
 
         private readonly NetworkVariable<Vector2> _move = new(Vector2.zero,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -62,8 +75,51 @@ namespace LastDescent.Maya
             _interactor = GetComponent<PlayerInteractor>();
             _body = GetComponent<Rigidbody2D>();
             _netTransform = GetComponent<NetworkTransform>();
+            _interactor.radius = InteractReach; // also the server's check for the guest's uses (ServerUse)
+            SetupSkin();
             var nm = Unity.Netcode.NetworkManager.Singleton;
             if (nm && nm.IsListening) SetDriven(false); // nobody drives it until the network says who
+            else if (_player.playerIndex != 0)
+            {
+                // No session (scene opened in the editor): only P1 plays here, WASD + E/F. No shared keyboard.
+                _player.controls = TopDownPlayer.Controls.Arrows; // = not driven from this keyboard
+                _interactor.enabled = false;
+            }
+            else ApplyKeys();
+        }
+
+        private void SetupSkin()
+        {
+            if (!_skin || !_player.body) return;
+            _sheet = new HunterSkinSheet(_skin, SkinPixelsPerUnit, SkinPivot);
+            // The sheet's pivot is at the feet, which is where this object stands (the old sprite was centred above).
+            _player.body.transform.localPosition = Vector3.zero;
+            _player.body.sprite = _sheet.Get(_facing, -1);
+        }
+
+        // Idle / walk frame for the current move input (this machine's keys, or the mirrored input of the partner).
+        private void AnimateSkin()
+        {
+            if (_sheet == null || !_player.body) return;
+            Vector2 move = _player.MoveInput;
+            bool walking = move.sqrMagnitude > 0.01f;
+            if (walking)
+                _facing = Mathf.Abs(move.x) > Mathf.Abs(move.y)
+                    ? (move.x < 0f ? Facing.Left : Facing.Right)
+                    : (move.y > 0f ? Facing.Back : Facing.Front);
+            _walkClock = walking ? _walkClock + Time.deltaTime * WalkFps : 0f;
+            _player.body.flipX = false; // the sheet has real left/right rows (TopDownPlayer flips for the old sprite)
+            _player.body.sprite = _sheet.Get(_facing, walking ? Mathf.FloorToInt(_walkClock) : -1);
+        }
+
+        // E or F to use (map 1 uses E; F has nothing else to do in this map). WASD moves (TopDownPlayer).
+        private void ApplyKeys()
+        {
+            _player.controls = TopDownPlayer.Controls.WASD;
+            _interactor.key = Key.E;
+            _interactor.altKey = Key.F;
+            _interactor.keyLabel = "E";
+            _interactor.radius = InteractReach;
         }
 
         /// <inheritdoc/>
@@ -99,6 +155,7 @@ namespace LastDescent.Maya
 
         private void LateUpdate()
         {
+            AnimateSkin();
             if (_mode != 1) return;
             Vector3 position = transform.position;
             // Spike trap: the owner put the player back at the checkpoint; the partner should see a jump, not a slide.
@@ -115,10 +172,7 @@ namespace LastDescent.Maya
             _interactor.enabled = driven;
             if (driven)
             {
-                _player.controls = TopDownPlayer.Controls.Default; // WASD or arrows, like the rest of the game
-                _interactor.key = Key.E;
-                _interactor.altKey = Key.Space;
-                _interactor.keyLabel = "E";
+                ApplyKeys();
                 _interactor.SendUse = Use;
             }
             _body.bodyType = driven ? RigidbodyType2D.Dynamic : RigidbodyType2D.Kinematic;

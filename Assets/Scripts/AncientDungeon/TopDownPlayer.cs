@@ -4,11 +4,11 @@ using UnityEngine.InputSystem;
 
 namespace AncientDungeon
 {
-    /// <summary>Minimal top-down player: 8 directions, no gravity. Two of them can share a keyboard (WASD / arrows).</summary>
+    /// <summary>Minimal top-down player: 8 directions, no gravity, WASD.</summary>
     [RequireComponent(typeof(Rigidbody2D))]
     public class TopDownPlayer : MonoBehaviour
     {
-        /// <summary>Default = Unity's Horizontal/Vertical axes (WASD and arrows both move this player).</summary>
+        /// <summary>Default and WASD: the WASD keys. Arrows: not driven from this keyboard (the old shared-keyboard P2).</summary>
         public enum Controls { Default, WASD, Arrows }
 
         public float speed = 5f;
@@ -62,17 +62,12 @@ namespace AncientDungeon
 
         Vector2 ReadInput()
         {
+            // WASD only, like map 1. The old shared-keyboard mode (P2 on the arrows) is gone: the map is played online.
+            if (controls == Controls.Arrows) return Vector2.zero;
             var kb = Keyboard.current;
             if (kb == null) return Vector2.zero;
             float K(Key k) => kb[k].isPressed ? 1f : 0f;
-            var wasd = new Vector2(K(Key.D) - K(Key.A), K(Key.W) - K(Key.S));
-            var arrows = new Vector2(K(Key.RightArrow) - K(Key.LeftArrow), K(Key.UpArrow) - K(Key.DownArrow));
-            return controls switch
-            {
-                Controls.WASD => wasd,
-                Controls.Arrows => arrows,
-                _ => Vector2.ClampMagnitude(wasd + arrows, 1f),
-            };
+            return new Vector2(K(Key.D) - K(Key.A), K(Key.W) - K(Key.S));
         }
 
         void FixedUpdate()

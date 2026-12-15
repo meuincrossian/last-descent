@@ -26,7 +26,7 @@ namespace AncientDungeon.Puzzle
             if (inside && !_inside)
             {
                 if (kind == Kind.Title) PuzzleGame.Title(text);
-                else if (!_won) { _won = true; PuzzleGame.Title("CHIẾN THẮNG", 4f); PuzzleGame.Toast(text, 8f); }
+                else if (!_won) { _won = true; PuzzleGame.Title("VICTORY", 4f); PuzzleGame.Toast(text, 8f); }
             }
             _inside = inside;
         }
