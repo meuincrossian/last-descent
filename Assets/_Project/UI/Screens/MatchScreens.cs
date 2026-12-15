@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LastDescent.Core;
 using LastDescent.DebugTools;
+using LastDescent.Flow;
 using LastDescent.Maya;
 using LastDescent.Net;
 using TMPro;
@@ -321,7 +322,33 @@ namespace LastDescent.UI
         }
 
         // Kit "31 CHAPTER 1 / THE ROAD BELOW": BACK TO MENU leaves the room.
-        private void ShowProgress() => FocusEvent(ChapterProgressScreen.Build(EventLayer("Chapter progress", ScreenBg), Leave));
+        private void ShowProgress()
+        {
+            Action nextMap = null;
+            string note = null;
+            PixelButton focus = null;
+            // After THE DESCENT the next playable map is MAYA TEMPLE: the host loads it for both machines
+            // (the scene load clears these screens). It needs two players, so solo stays on the menu button.
+            if (!MayaTemple.IsActive && MayaTemple.MapIndex < RunDirector.PlayableMaps && _service)
+            {
+                bool partner = PlayerRegistry.All.Count >= 2;
+                if (_service.State == SessionState.Hosting && partner)
+                    nextMap = () =>
+                    {
+                        if (focus) focus.interactable = false; // one load; the scene change clears this screen
+                        if (!MayaTemple.ServerLoad(Unity.Netcode.NetworkManager.Singleton))
+                        {
+                            Debug.LogWarning("[LD] NEXT MAP: the Maya Temple could not be loaded.");
+                            if (focus) focus.interactable = true;
+                        }
+                    };
+                else if (_service.State == SessionState.Client) note = "THE HOST STARTS THE NEXT MAP";
+                else if (_service.State == SessionState.Solo) note = "MAYA TEMPLE NEEDS 2 PLAYERS (ONLINE ROOM)";
+                else note = "WAITING FOR YOUR TEAMMATE";
+            }
+            focus = ChapterProgressScreen.Build(EventLayer("Chapter progress", ScreenBg), Leave, nextMap, note);
+            FocusEvent(focus);
+        }
 
         // Kit "Screen / defeat".
         private void ShowDefeat()
