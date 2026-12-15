@@ -34,7 +34,7 @@ namespace LastDescent.UI
     /// <summary>
     /// Kit Phase 06 "31 CHAPTER 1 / THE ROAD BELOW / EDITABLE": the chapter map after Victory. The route art shows
     /// THE DESCENT cleared and the rest locked; from <see cref="ChapterProgress.ClearedCount"/>, cleared nodes are marked
-    /// CLEARED and the next one UP NEXT (playable) or COMING SOON. NEXT MAP stays disabled.
+    /// CLEARED and the next one UP NEXT (playable) or COMING SOON. NEXT MAP starts the next playable map (host, online).
     /// </summary>
     public static class ChapterProgressScreen
     {
@@ -46,10 +46,11 @@ namespace LastDescent.UI
         };
 
         /// <summary>
-        /// Build the screen under <paramref name="parent"/> (laid out in a kit frame). Returns the BACK TO MENU button,
-        /// which calls <paramref name="back"/>.
+        /// Build the screen under <paramref name="parent"/> (laid out in a kit frame). Returns the button to focus:
+        /// NEXT MAP when <paramref name="nextMap"/> is given (it calls it), otherwise BACK TO MENU (calls <paramref name="back"/>).
+        /// <paramref name="nextNote"/>, if any, is shown above NEXT MAP (e.g. why it is disabled).
         /// </summary>
-        public static PixelButton Build(Transform parent, Action back)
+        public static PixelButton Build(Transform parent, Action back, Action nextMap = null, string nextNote = null)
         {
             var f = Frame(parent);
             Art(f, "Map", LoadTexture("ChapterMap"), 0, 0, 1280, 720);
@@ -64,9 +65,14 @@ namespace LastDescent.UI
                     : i == cleared ? (i < RunDirector.PlayableMaps ? "UP NEXT" : "COMING SOON") : null;
                 if (state != null) Label(f, "State / " + ChapterProgress.Nodes[i], state, n.x, n.y + 18, n.w, 8, 8, Title, align: TextAlignmentOptions.Top);
             }
-            KitButton(f, "NEXT MAP", PixelButton.Variant.Primary, 1007, 619, 224, 54).interactable = false;
+            var next = KitButton(f, "NEXT MAP", PixelButton.Variant.Primary, 1007, 619, 224, 54, nextMap);
+            next.interactable = nextMap != null;
             Art(f, "Route", LoadTexture("ChapterRoute"), 7, 46, 1245, 702);
-            return KitButton(f, "BACK TO MENU", PixelButton.Variant.Secondary, 52, 620, 224, 54, back);
+            // Not in the kit: why NEXT MAP is disabled (guest waits for the host, solo has no partner).
+            if (!string.IsNullOrEmpty(nextNote))
+                Label(f, "Next note", nextNote, 900, 595, 331, 10, 9, Title, align: TextAlignmentOptions.Right);
+            var menu = KitButton(f, "BACK TO MENU", PixelButton.Variant.Secondary, 52, 620, 224, 54, back);
+            return nextMap != null ? next : menu;
         }
     }
 }
