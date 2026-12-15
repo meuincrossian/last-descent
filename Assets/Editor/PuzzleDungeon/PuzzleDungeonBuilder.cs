@@ -164,7 +164,7 @@ namespace AncientDungeon.EditorTools
                         lv.spriteRenderer = go.GetComponentInChildren<SpriteRenderer>();
                         lv.offSprite = pz["lever_off"]; lv.onSprite = pz["lever_on"];
                         lv.mode = o.P("mode") switch { "oneshot" => Lever.Mode.OneShot, "board" => Lever.Mode.Board, _ => Lever.Mode.Toggle };
-                        lv.prompt = "Gạt cần";
+                        lv.prompt = "Pull lever";
                         Register(lv, o.P("id"));
                         if (lv.mode == Lever.Mode.Board || o.P("board").StartsWith("pic_")) Add(boardLevers, o.P("board"), o.I("index"), lv);
                         break;
@@ -174,7 +174,7 @@ namespace AncientDungeon.EditorTools
                         var go = Standing(Group("Levers"), "ResetLever_" + o.P("group"), bottom, pz["reset_off"], 0f, MapLayers.Obstacle);
                         SmallCollider(go);
                         var rl = go.AddComponent<ResetLever>();
-                        rl.group = o.P("group"); rl.prompt = "Đặt lại khối đá";
+                        rl.group = o.P("group"); rl.prompt = "Reset the blocks";
                         rl.spriteRenderer = go.GetComponentInChildren<SpriteRenderer>();
                         rl.offSprite = pz["reset_off"]; rl.onSprite = pz["reset_on"];
                         break;
@@ -187,11 +187,11 @@ namespace AncientDungeon.EditorTools
                         var d = go.AddComponent<GlyphDial>();
                         d.spriteRenderer = go.GetComponentInChildren<SpriteRenderer>();
                         d.glyphs = Enumerable.Range(0, 6).Select(i => pz[$"dial_{i}"]).ToArray();
-                        d.index = start; d.prompt = "Xoay trụ ấn chú";
+                        d.index = start; d.prompt = "Turn glyph dial";
                         if (!string.IsNullOrEmpty(o.P("owner")))
                         {
                             d.onlyPlayer = o.I("owner");
-                            d.lockedPrompt = $"Trụ này chỉ NGƯỜI CHƠI {d.onlyPlayer + 1} xoay được";
+                            d.lockedPrompt = $"Only PLAYER {d.onlyPlayer + 1} can turn this";
                         }
                         Add(dials, o.P("lock"), o.I("index"), d);
                         break;
@@ -311,7 +311,7 @@ namespace AncientDungeon.EditorTools
                         var go = Standing(Group("Memory"), o.name, bottom, pz["crystal"], 0f, MapLayers.Obstacle);
                         SmallCollider(go);
                         var mc = go.AddComponent<MemoryCrystal>();
-                        mc.prompt = "Chạm vào tinh thể";
+                        mc.prompt = "Touch the crystal";
                         crystals.Add((mc, o.P("memory")));
                         break;
                     }
@@ -404,9 +404,9 @@ namespace AncientDungeon.EditorTools
                         };
                         cp.solvedMessage = cp.kind switch
                         {
-                            ChangingPicture.Kind.Runes => "Bức hình ấn màu đã giải!",
-                            ChangingPicture.Kind.Dials => "Bức hình ấn chú đã giải!",
-                            _ => "Bức hình cần gạt đã giải!",
+                            ChangingPicture.Kind.Runes => "Color rune picture solved!",
+                            ChangingPicture.Kind.Dials => "Glyph picture solved!",
+                            _ => "Lever picture solved!",
                         };
                         pictures.Add((cp, o.P("group")));
                         break;
@@ -434,7 +434,7 @@ namespace AncientDungeon.EditorTools
                         sr.sprite = pz["carving"];
                         sr.sortingLayerName = MapLayers.SortFloor; sr.sortingOrder = 4;
                         var tb = go.AddComponent<Tablet>();
-                        tb.text = o.P("text"); tb.prompt = "Xem hình khắc";
+                        tb.text = o.P("text"); tb.prompt = "Read the carving";
                         tb.interactOffset = new Vector2(0, 0.5f);
                         break;
                     }
@@ -457,7 +457,7 @@ namespace AncientDungeon.EditorTools
                         var go = Standing(Group("Tablets"), "Tablet", bottom, pz["tablet"], 0f, MapLayers.Obstacle);
                         SmallCollider(go);
                         var tb = go.AddComponent<Tablet>();
-                        tb.text = o.P("text"); tb.prompt = "Đọc bia đá";
+                        tb.text = o.P("text"); tb.prompt = "Read the stele";
                         break;
                     }
                     case "splitzone":
@@ -485,7 +485,7 @@ namespace AncientDungeon.EditorTools
                 var sg = AncientDungeonBuilder.Child(Group("Plates"), "Group_" + gid).AddComponent<SignalGroup>();
                 sg.inputs = inputs.ToArray();
                 sg.latch = gid != "twin";   // the seal needs both plates held while it opens
-                if (gid == "crates") sg.solvedMessage = "Ba phiến đá đã chìm xuống!";
+                if (gid == "crates") sg.solvedMessage = "The three plates have sunk!";
                 Register(sg, gid);
             }
             // changing pictures: their inputs, and one seal per group that needs every picture solved
@@ -499,7 +499,7 @@ namespace AncientDungeon.EditorTools
             {
                 var sg = AncientDungeonBuilder.Child(Group("Pictures"), "Seal_" + grp.Key).AddComponent<SignalGroup>();
                 sg.inputs = grp.Select(p => (PuzzleSignal)p.pic).ToArray();
-                sg.solvedMessage = "Cả ba bức hình đã giải - một dấu ấn trên Đại Môn bừng sáng!";
+                sg.solvedMessage = "All three pictures solved - a seal on the Great Gate lights up!";
                 Register(sg, grp.Key);
             }
             foreach (var (lockId, ds) in dials)

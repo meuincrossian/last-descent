@@ -46,7 +46,7 @@ namespace AncientDungeon.Puzzle
                 yield return new WaitForSeconds(gapTime);
             }
             Busy = false; _listening = true; _pos = 0;
-            PuzzleGame.Toast($"Bước lên {_length} ấn theo đúng thứ tự.", 2.5f);
+            PuzzleGame.Toast($"Step on {_length} runes in the right order.", 2.5f);
         }
 
         RuneTile Shown(int color) => display.Length > color && display[color] ? display[color] : tiles[color];
@@ -69,7 +69,7 @@ namespace AncientDungeon.Puzzle
                 SetActive(true);
                 foreach (var r in tiles) r.Glow(true);
                 foreach (var r in display) if (r) r.Glow(true);
-                PuzzleGame.Toast("Ký ức đã được đánh thức - một viên ngọc hiện ra!");
+                PuzzleGame.Toast("The memory awakens - an orb appears!");
             }
             else
             {
@@ -89,7 +89,7 @@ namespace AncientDungeon.Puzzle
         IEnumerator Fail()
         {
             Busy = true;
-            PuzzleGame.Toast("Sai thứ tự! Chạm vào tinh thể để thử lại.", 3f);
+            PuzzleGame.Toast("Wrong order! Touch the crystal to try again.", 3f);
             for (int k = 0; k < 2; k++)
             {
                 foreach (var r in tiles) r.Glow(true);

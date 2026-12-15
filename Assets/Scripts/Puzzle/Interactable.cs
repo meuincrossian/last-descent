@@ -8,7 +8,7 @@ namespace AncientDungeon.Puzzle
     {
         public static readonly List<Interactable> All = new();
 
-        public string prompt = "Tương tác";
+        public string prompt = "Interact";
         [Tooltip("Point the distance is measured to, relative to the pivot (bottom of the cell).")]
         public Vector2 interactOffset = new(0f, 0.5f);
 
@@ -17,7 +17,7 @@ namespace AncientDungeon.Puzzle
 
         [Tooltip("-1: anyone. 0/1: only that player (playerIndex) can use it; the other sees lockedPrompt.")]
         public int onlyPlayer = -1;
-        public string lockedPrompt = "Không dùng được";
+        public string lockedPrompt = "Can't use this";
 
         protected virtual void OnEnable() => All.Add(this);
         protected virtual void OnDisable() => All.Remove(this);

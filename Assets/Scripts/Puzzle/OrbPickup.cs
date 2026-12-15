@@ -41,7 +41,7 @@ namespace AncientDungeon.Puzzle
             _visible = v;
             if (orb) orb.enabled = v;
             if (glow) glow.enabled = v;
-            if (v && announce) PuzzleGame.Toast("Một viên ngọc vừa xuất hiện trên bệ đá!");
+            if (v && announce) PuzzleGame.Toast("An orb appeared on a pedestal!");
         }
 
         void Update()

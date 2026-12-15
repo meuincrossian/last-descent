@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace AncientDungeon.Puzzle
 {
-    /// <summary>Puzzle-map state (collected orbs) and a small on-screen HUD: orbs, interact prompt, messages.</summary>
+    /// <summary>
+    /// Puzzle-map state: collected orbs, the interact prompt per player, messages (toast) and titles.
+    /// Drawn by the game's pixel HUD (LastDescent.UI.MayaHud), like map 1's HUD.
+    /// </summary>
     public class PuzzleGame : MonoBehaviour
     {
         public static PuzzleGame Instance { get; private set; }
@@ -33,7 +36,6 @@ namespace AncientDungeon.Puzzle
         readonly string[] _prompts = new string[2];
         string _toast, _title;
         float _toastUntil, _titleUntil;
-        GUIStyle _style, _titleStyle;
 
         void Awake()
         {
@@ -56,8 +58,8 @@ namespace AncientDungeon.Puzzle
             Orbs[i] = true;
             OrbsChanged?.Invoke();
             Toast(OrbCount >= orbsRequired
-                ? $"Đã đủ {orbsRequired} viên ngọc! Hãy đến Đại Môn Kukulkan."
-                : $"Nhặt được ngọc ({OrbCount}/{orbsRequired}).");
+                ? $"All {orbsRequired} orbs found! Go to the Great Gate of Kukulkan."
+                : $"Orb found ({OrbCount}/{orbsRequired}).");
         }
 
         public static void Toast(string text, float seconds = 4f)
@@ -80,70 +82,13 @@ namespace AncientDungeon.Puzzle
             if (Instance && player >= 0 && player < Instance._prompts.Length) Instance._prompts[player] = text;
         }
 
-        void OnGUI()
-        {
-            float s = Screen.height / 360f;
-            _style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            _titleStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            _style.fontSize = Mathf.RoundToInt(9 * s);
-            _titleStyle.fontSize = Mathf.RoundToInt(16 * s);
-
-            // collected orbs, top-left
-            float d = 10 * s, pad = 6 * s;
-            int shown = mapOrbs.Length > 0 ? mapOrbs.Length : Orbs.Length;
-            Box(new Rect(pad, pad, shown * (d + 4 * s) + 6 * s, d + 6 * s), 0.45f);
-            for (int j = 0; j < shown; j++)
-            {
-                int i = mapOrbs.Length > 0 ? mapOrbs[j] : j;
-                if (i < 0 || i >= Orbs.Length) continue;
-                var c = orbColors[i];
-                GUI.color = Orbs[i] ? c : new Color(c.r * 0.3f, c.g * 0.3f, c.b * 0.3f, 0.9f);
-                GUI.DrawTexture(new Rect(pad + 3 * s + j * (d + 4 * s), pad + 3 * s, d, d), Texture2D.whiteTexture);
-            }
-            GUI.color = Color.white;
-
-            if (_title != null && Time.time < _titleUntil)
-            {
-                float a = Mathf.Clamp01((_titleUntil - Time.time) / 0.5f);
-                Label(new Rect(0, Screen.height * 0.12f, Screen.width, 30 * s), _title, _titleStyle, a);
-            }
-
-            if (_toast != null && Time.time < _toastUntil)
-            {
-                float w = Mathf.Min(Screen.width * 0.8f, 420 * s), h = 44 * s;
-                var r = new Rect((Screen.width - w) / 2, Screen.height - h - 34 * s, w, h);
-                Box(r, 0.6f);
-                Label(new Rect(r.x + 8 * s, r.y, r.width - 16 * s, r.height), _toast, _style, 1f);
-            }
-
-            // one prompt per player: P1 on the left half, P2 on the right half
-            // (online: only this machine's player, centred)
-            bool two = LocalPlayer < 0 && TopDownPlayer.All.Count > 1;
-            for (int i = 0; i < _prompts.Length; i++)
-            {
-                if (string.IsNullOrEmpty(_prompts[i]) || (LocalPlayer >= 0 && i != LocalPlayer)) continue;
-                float w = 150 * s, h = 16 * s;
-                float cx = two ? Screen.width * (i == 0 ? 0.25f : 0.75f) : Screen.width * 0.5f;
-                var r = new Rect(cx - w / 2, Screen.height * 0.62f, w, h);
-                Box(r, 0.5f);
-                Label(r, (two ? $"P{i + 1}  " : "") + _prompts[i], _style, 1f);
-            }
-        }
-
-        static void Box(Rect r, float alpha)
-        {
-            GUI.color = new Color(0.07f, 0.045f, 0.02f, alpha);   // warm dark, like the temple
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-        }
-
-        static void Label(Rect r, string text, GUIStyle st, float alpha)
-        {
-            GUI.color = new Color(0, 0, 0, 0.8f * alpha);
-            GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), text, st);
-            GUI.color = new Color(1f, 0.94f, 0.82f, alpha);
-            GUI.Label(r, text, st);
-            GUI.color = Color.white;
-        }
+        /// <summary>Prompt shown for <paramref name="player"/> (e.g. "[E]  Pull lever"), or null.</summary>
+        public string Prompt(int player) => player >= 0 && player < _prompts.Length ? _prompts[player] : null;
+        /// <summary>The current message, or null when none is showing.</summary>
+        public string CurrentToast => _toast != null && Time.time < _toastUntil ? _toast : null;
+        /// <summary>The current title, or null when none is showing.</summary>
+        public string CurrentTitle => _title != null && Time.time < _titleUntil ? _title : null;
+        /// <summary>Title fade (1 = fully shown, fading out over its last half second).</summary>
+        public float TitleAlpha => Mathf.Clamp01((_titleUntil - Time.time) / 0.5f);
     }
 }

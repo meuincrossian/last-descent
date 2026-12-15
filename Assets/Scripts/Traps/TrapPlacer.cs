@@ -164,8 +164,8 @@ namespace AncientDungeon.Traps
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none)) _selected = i;
             }
             var sel = options[_selected];
-            GUI.Label(new Rect(x0, y0 - 46f, total, 44f), $"<b>{sel.name}</b> — {sel.description}", new GUIStyle(_label) { richText = true });
-            GUI.Label(new Rect(12f, 10f, 520f, 22f), "1-6 / cuộn chuột: chọn bẫy   ·   Chuột trái: đặt   ·   Chuột phải: gỡ", _small);
+            GUI.Label(new Rect(x0, y0 - 46f, total, 44f), $"<b>{sel.name}</b> - {sel.description}", new GUIStyle(_label) { richText = true });
+            GUI.Label(new Rect(12f, 10f, 520f, 22f), "1-6 / mouse wheel: pick trap   |   Left click: place   |   Right click: remove", _small);
         }
     }
 }

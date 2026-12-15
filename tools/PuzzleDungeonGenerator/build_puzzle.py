@@ -369,14 +369,14 @@ for c in range(4):
 PAD = 30
 HW = 2                       # most corridors are 5 tiles wide; the Great Gate corridor is 7
 ROOMS = [
-    dict(id=1, key="cellA", name="WestCell", title="Ngục Báo Đốm", x=4, y=66, w=13, h=11, theme="castle", floor="castle", amb=0.7),
-    dict(id=2, key="library", name="Library", title="Thư viện Codex", x=2, y=41, w=19, h=15, theme="castle", floor="wood", amb=0.72),
-    dict(id=4, key="memory", name="MemoryRunes", title="Điện Ký Ức", x=34, y=47, w=17, h=15, theme="dungeon", floor="dungeon", amb=0.58),
-    dict(id=5, key="crates", name="CrateHall", title="Sảnh Đá Tảng", x=64, y=51, w=23, h=17, theme="dungeon", floor="dungeon", amb=0.68),
-    dict(id=6, key="cellB", name="EastCrypt", title="Hầm Mộ Xibalba", x=100, y=61, w=15, h=13, theme="dungeon", floor="dungeon", amb=0.64),
-    dict(id=7, key="maze", name="SpikeMaze", title="Hành lang Gai Đá", x=102, y=26, w=21, h=25, theme="dungeon", floor="dungeon", amb=0.64),
-    dict(id=9, key="gate", name="GreatGateHall", title="Đại Môn Kukulkan", x=44, y=20, w=33, h=17, theme="castle", floor="castle", amb=0.7, carpet=True),
-    dict(id=10, key="exit", name="Exit", title="Lối thoát", x=54, y=3, w=13, h=7, theme="dungeon", floor="dungeon", amb=0.9),
+    dict(id=1, key="cellA", name="WestCell", title="Jaguar Cell", x=4, y=66, w=13, h=11, theme="castle", floor="castle", amb=0.7),
+    dict(id=2, key="library", name="Library", title="Codex Library", x=2, y=41, w=19, h=15, theme="castle", floor="wood", amb=0.72),
+    dict(id=4, key="memory", name="MemoryRunes", title="Memory Shrine", x=34, y=47, w=17, h=15, theme="dungeon", floor="dungeon", amb=0.58),
+    dict(id=5, key="crates", name="CrateHall", title="Boulder Hall", x=64, y=51, w=23, h=17, theme="dungeon", floor="dungeon", amb=0.68),
+    dict(id=6, key="cellB", name="EastCrypt", title="Xibalba Crypt", x=100, y=61, w=15, h=13, theme="dungeon", floor="dungeon", amb=0.64),
+    dict(id=7, key="maze", name="SpikeMaze", title="Spike Corridor", x=102, y=26, w=21, h=25, theme="dungeon", floor="dungeon", amb=0.64),
+    dict(id=9, key="gate", name="GreatGateHall", title="Kukulkan Great Gate", x=44, y=20, w=33, h=17, theme="castle", floor="castle", amb=0.7, carpet=True),
+    dict(id=10, key="exit", name="Exit", title="Exit", x=54, y=3, w=13, h=7, theme="dungeon", floor="dungeon", amb=0.9),
 ]
 for r in ROOMS: r["x"] += PAD; r["y"] += PAD
 RM = {r["key"]: r for r in ROOMS}; RID = {r["id"]: r for r in ROOMS}
@@ -391,12 +391,12 @@ LINKS = [
     (10, 9, "v", "door_great", 3),    # the Great Gate
 ]
 DOOR_RULES = {
-    "door_a1": dict(requires="lever_open_a", msg="Cửa Ngục Báo Đốm đã mở!"),
-    "door_b1": dict(requires="lever_open_b", msg="Cửa Hầm Mộ Xibalba đã mở!"),
-    "door_memory": dict(requires="memory", msg="Điện Ký Ức mở lối sang Sảnh Đá Tảng."),
-    "door_crypt": dict(requires="maze_lever", msg="Lối từ Hầm Mộ Xibalba sang Sảnh Đá Tảng đã mở!"),
+    "door_a1": dict(requires="lever_open_a", msg="The Jaguar Cell door is open!"),
+    "door_b1": dict(requires="lever_open_b", msg="The Xibalba Crypt door is open!"),
+    "door_memory": dict(requires="memory", msg="The Memory Shrine opens the way to Boulder Hall."),
+    "door_crypt": dict(requires="maze_lever", msg="The way from the Xibalba Crypt to Boulder Hall is open!"),
     "door_hold": dict(requires="hold_plate,gate_latch", any=True, latch=False, msg=""),
-    "door_great": dict(requires="orbs,glyph,twin,time_seals", kind="great", msg="ĐẠI MÔN MỞ RA! Cùng nhau chạy ra ngoài!"),
+    "door_great": dict(requires="orbs,glyph,twin,time_seals", kind="great", msg="THE GREAT GATE OPENS! Run out together!"),
 }
 W = max(r["x"] + r["w"] for r in ROOMS) + PAD + 2
 H = max(r["y"] + r["h"] for r in ROOMS) + PAD + 2
@@ -628,7 +628,7 @@ place("window", r["x"] + 2, r["y"] - 1); light((r["x"] + 2) * T + 8, (r["y"] - 1
 wall_torch(r, 10)
 stand_torch(r, 0, 10); stand_torch(r, 12, 3)
 x, y = at(r, 2, 6); pz("lever", x, y, sprite="lever_off", name="LeverOpenB", id="lever_open_b", mode="oneshot")
-tablet(r, 9, 7, "Bạn là NGƯỜI CHƠI 1 (WASD, E). Bạn đồng hành bị nhốt ở Hầm Mộ Xibalba. Gạt cần để mở cửa cho họ - cửa ngục của bạn chỉ mở được từ phía bên kia.")
+tablet(r, 9, 7, "You are PLAYER 1 (WASD, E). Your partner is locked in the Xibalba Crypt. Pull the lever to open their door - your own cell only opens from the other side.")
 for dx, dy, n in [(11, 9, "barrel"), (12, 9, "crate"), (1, 1, "cobweb_tl"), (4, 9, "bones"), (10, 4, "rubble"), (5, 2, "grass")]: rput(r, n, dx, dy)
 rput(r, "pillar_c", 10, 5)
 obj("Spawns", "PlayerStart", "player_start", (r["x"] + 5) * T + 8, (r["y"] + 7) * T + 8, room=1)
@@ -688,7 +688,7 @@ for dx, dy, n in [(1, 1, "bookshelf"), (4, 1, "bookshelf_broken"), (5, 1, "books
 rput(r, "table", 3, 6); rput(r, "chair", 5, 7); rput(r, "candles", 2, 5); rput(r, "table", 11, 10); rput(r, "candles", 13, 9)
 light((r["x"] + 2) * T + 8, (r["y"] + 5) * T + 6, 30, (255, 170, 90), 0.6, "candle"); light((r["x"] + 13) * T + 8, (r["y"] + 9) * T + 6, 30, (255, 170, 90), 0.6, "candle")
 rput(r, "rug", 9, 5)
-tablet(r, 13, 4, "Hai ấn chú trên tường là nửa ĐẦU mật mã Đại Môn. Tấm bản đồ là đường an toàn qua Hành lang Gai Đá - đọc cho người chơi 2.")
+tablet(r, 13, 4, "The two glyphs on the wall are the FIRST half of the Great Gate code. The map shows the safe path through the Spike Corridor - read it to player 2.")
 scatter(r, ["rubble", "cobweb_tr"], 3, True)
 
 # --- 4 MEMORY RUNES (P1 side): P1 walks the runes; the order lights up only in P2's crypt
@@ -701,7 +701,7 @@ for c, (dx, dy) in enumerate([(5, 6), (10, 5), (12, 10), (4, 11)]):
     x, y = at(r, dx, dy); pz("rune", x, y, sprite=f"rune_{c}_off", name=f"Rune{c}", memory="memory", color=c)
 pz("memory", r["x"] + 8, r["y"] + 8, name="MemoryPuzzle", id="memory", seq=",".join(map(str, SEQ))); occ.discard((r["x"] + 8, r["y"] + 8))
 orb_pedestal(r, 14, 12, 2, source="memory")
-tablet(r, 8, 13, "Bốn ấn màu dưới sàn. Thứ tự sáng chỉ hiện trên bảng đá ở Hầm Mộ Xibalba: người chơi 2 chạm tinh thể ở đó và đọc cho bạn. Mỗi lượt dài thêm một ấn.")
+tablet(r, 8, 13, "Four color runes on the floor. The order they light up only shows on the stone board in the Xibalba Crypt: player 2 touches the crystal there and reads it to you. Each round adds one more rune.")
 for dx, dy in [(8, 3)]: rput(r, "pillar_d", dx, dy)
 stand_torch(r, 0, 14); stand_torch(r, 16, 6)
 scatter(r, ["bones", "mushrooms", "rubble"], 6, True)
@@ -711,7 +711,7 @@ scatter(r, ["bones", "mushrooms", "rubble"], 6, True)
 r = RM["crates"]
 wall_torch(r, 12); wall_torch(r, 15)
 x, y = at(r, 21, 1); pz("plate", x, y, sprite="plate_up", name="HoldPlate", id="hold_plate", accept="player")
-tablet(r, 19, 1, "Phiến đá này chỉ GIỮ cửa phía Bắc mở khi có người đứng lên. Một người giữ, người kia đi qua và gạt cần ở phía bên kia để chốt cửa.")
+tablet(r, 19, 1, "This plate only HOLDS the north door open while someone stands on it. One player holds it, the other goes through and pulls the lever on the far side to lock the door open.")
 stand_torch(r, 0, 16); stand_torch(r, 22, 4)
 for dx, dy, n in [(11, 2, "rubble"), (16, 3, "bones")]: rput(r, n, dx, dy)
 
@@ -733,17 +733,17 @@ def picture(kind, dx, dy, n, period, view=None, sym="pic_frame", **kw):
 picture("runes", 2, 12, 4, 25, view=0, sym=[f"pic_rune_{c}" for c in (2, 0, 3, 1)])
 for c, (dx, dy) in enumerate([(3, 9), (9, 9), (3, 16), (9, 16)]):
     x, y = at(r, dx, dy); pz("rune", x, y, sprite=f"rune_{c}_off", name=f"PicRune{c}", memory="pic_runes", color=c)
-tablet(r, 1, 10, "Bức hình ấn màu: chỉ NGƯỜI CHƠI 1 nhìn thấy. Người chơi 2 giẫm 4 ấn màu đúng thứ tự trên hình. Hết giờ, hình đổi - thứ tự cũng đổi.")
+tablet(r, 1, 10, "Color rune picture: only PLAYER 1 can see it. Player 2 steps on the 4 color runes in the order shown. When time runs out, the picture changes - and so does the order.")
 # B (centre): P2 sees the picture, P1 turns the dials
 picture("dials", 11, 8, 3, 20, view=1, sym=["plaque_0", "plaque_3", "plaque_5"])
 for i, dx in enumerate((11, 13, 15)):
     x, y = at(r, dx, 12); pz("dial", x, y, sprite="dial_0", name=f"PicDial{i}", lock="pic_dials", index=i, start=0, owner=0)
-tablet(r, 13, 15, "Bức hình ấn chú: chỉ NGƯỜI CHƠI 2 nhìn thấy. Người chơi 1 xoay ba trụ cho khớp hình trước khi hình đổi.")
+tablet(r, 13, 15, "Glyph picture: only PLAYER 2 can see it. Player 1 turns the three dials to match it before the picture changes.")
 # C (east): both see the picture, four levers far apart
 picture("levers", 18, 9, 4, 14, cols=2, sym=["pic_up", "pic_down", "pic_down", "pic_up"])
 for i, (dx, dy) in enumerate([(17, 7), (22, 7), (17, 16), (22, 16)]):
     x, y = at(r, dx, dy); pz("lever", x, y, sprite="lever_off", name=f"PicLever{i}", id=f"pic_lever_{i}", mode="toggle", board="pic_levers", index=i)
-tablet(r, 17, 14, "Bức hình cần gạt: bốn ô ứng với bốn cần ở bốn góc. Mũi tên vàng hướng lên là kéo cần, mũi tên đỏ hướng xuống là để nguyên. Hình đổi rất nhanh - chia nhau mà chạy!")
+tablet(r, 17, 14, "Lever picture: the four boxes match the four levers in the four corners. Gold arrow up means pull that lever, red arrow down means leave it. The picture changes fast - split up and run!")
 
 # --- 6 EAST CRYPT: P2 starts locked in. Lever frees P1; memory crystal + rune board
 r = RM["cellB"]
@@ -753,7 +753,7 @@ for c in range(4):
 x, y = at(r, 3, 3); pz("crystal", x, y, sprite="crystal", name="MemoryCrystal", memory="memory")
 light(x * T + 8, (y - 1) * T + 4, 70, (255, 206, 120), 0.7, "rune", flicker=False)
 x, y = at(r, 12, 5); pz("lever", x, y, sprite="lever_off", name="LeverOpenA", id="lever_open_a", mode="oneshot")
-tablet(r, 10, 9, "Bạn là NGƯỜI CHƠI 2 (phím mũi tên, Enter). Bạn đồng hành bị nhốt ở Ngục Báo Đốm. Gạt cần để mở cửa cho họ.")
+tablet(r, 10, 9, "You are PLAYER 2 (arrow keys, Enter). Your partner is locked in the Jaguar Cell. Pull the lever to open their door.")
 wall_torch(r, 12)
 stand_torch(r, 0, 12); stand_torch(r, 14, 10)
 for dx, dy, n in [(1, 11, "bones"), (6, 11, "skull"), (13, 1, "cobweb_tr"), (2, 8, "rubble")]: rput(r, n, dx, dy)
@@ -784,7 +784,7 @@ for i, g in enumerate(CODE[2:]):
 light((r["x"] + 9) * T, (r["y"] - 1) * T + 8, 50, (255, 188, 90), 0.6, "rune", flicker=False)
 for dx, dy in [(10, 4)]: rput(r, "big_pillar", dx, dy)
 rput(r, "boulder", 3, 3)
-tablet(r, 12, 23, "Giữa hai vạch đỏ là nền đá giấu bẫy gai. Đường an toàn rộng đúng 1 ô, bắt đầu ở ô có dấu mặt trời vàng. Bản đồ treo ở Thư viện Codex - người chơi 1 phải chỉ đường cho bạn. Cuối hành lang có ngọc, cần gạt mở lối sang Sảnh Đá Tảng, và hai ấn chú là nửa CUỐI mật mã Đại Môn.")
+tablet(r, 12, 23, "Between the two red lines the floor hides spike traps. The safe path is exactly 1 tile wide and starts on the tile with the gold sun. The map hangs in the Codex Library - player 1 must guide you. At the end of the corridor: an orb, a lever that opens the way to Boulder Hall, and two glyphs that are the LAST half of the Great Gate code.")
 for dx, dy, n in [(18, 1, "cobweb_tr"), (7, 10, "rubble"), (17, 22, "bones")]: rput(r, n, dx, dy)
 
 # --- 9 GREAT GATE HALL: 4 altars, 4 glyph dials, two far-apart plates both players must hold
@@ -811,7 +811,7 @@ for i, (dx, dy) in enumerate([(1, 13), (31, 5)]):
     x, y = at(r, dx, dy); pz("plate", x, y, sprite="plate_up", name=f"TwinPlate{i}", id=f"twin_plate_{i}", group="twin", accept="player")
     light(x * T + 8, y * T + 8, 40, (200, 160, 90), 0.5, "rune", flicker=False)
 x, y = at(r, 23, 14); pz("lever", x, y, sprite="lever_off", name="GateLatch", id="gate_latch", mode="oneshot")
-tablet(r, 16, 11, "ĐẠI MÔN cần: 3 bức hình ở Sảnh Đá Tảng đã giải, 2 viên ngọc trên bệ, mật mã 4 ấn chú (2 đầu ở Thư viện Codex, 2 cuối ở Hành lang Gai Đá) và CẢ HAI người cùng đứng trên hai phiến đá ở hai đầu sảnh. Hai trụ trái chỉ người chơi 2 xoay, hai trụ phải chỉ người chơi 1 xoay. Mặt trời dưới sàn đếm số trụ đúng của bạn đồng hành - chỉ MẮT BẠN thấy.")
+tablet(r, 16, 11, "The GREAT GATE needs: the 3 pictures in Boulder Hall solved, 2 orbs on the pedestals, the 4-glyph code (first 2 in the Codex Library, last 2 in the Spike Corridor) and BOTH players standing on the two plates at the ends of the hall. Only player 2 can turn the two left dials, only player 1 the two right dials. The suns on the floor count your partner's correct dials - only YOUR eyes see them.")
 for dx, dy in [(6, 9), (25, 10), (29, 13)]: rput(r, "pillar_c", dx, dy)
 rput(r, "fallen_c", 9, 13); rput(r, "chandelier", 14, 14)
 stand_torch(r, 0, 4); stand_torch(r, 32, 15)
@@ -824,7 +824,7 @@ put("portal", r["cx"], r["y"] + 2)
 light(r["cx"] * T + 8, (r["y"] + 1) * T + 8, 150, (255, 228, 160), 1.0, "sunbeam", flicker=False)
 for dx in (1, 11): rput(r, "grass", dx, 5)
 pz_rect("zone", r["x"], r["y"], r["w"], r["h"], name="WinZone", kind="win",
-        text="Cả hai đã cùng nhau thoát khỏi Đền Kukulkan!")
+        text="You both escaped the Temple of Kukulkan together!")
 
 # ---------- room objects + entry titles
 for r in ROOMS:
@@ -838,14 +838,14 @@ for L in LIGHTS:
 # =================================================================== CLUE CARVINGS (optional hints for the Great Gate)
 # Three small carvings, one on each side and one at the meeting point. Together they give the whole code,
 # so players who share them can skip the guessing; without them the plaques + sun lamps still solve the gate.
-GNAME = ["Vòng tròn", "Tam giác", "Chữ thập", "Hình thoi", "Trăng khuyết", "Đinh ba"]
+GNAME = ["Circle", "Triangle", "Cross", "Diamond", "Crescent", "Trident"]
 unused = [g for g in range(6) if g not in CODE]
 # Split evenly: P1's side tells about P2's dials (left pair), P2's side about P1's dials (right pair).
 CLUES = [
-    ("memory", 15, 3, f'Hình khắc cổ: "{GNAME[CODE[0]]} mở đầu lời cầu nguyện, {GNAME[CODE[1]]} bước theo ngay sau." (đếm trụ từ trái sang)'),
-    ("library", 7, 12, f'Hình khắc cổ: "{GNAME[unused[0]]} không có chỗ trên cánh Đại Môn."'),
-    ("maze", 3, 7, f'Hình khắc cổ: "{GNAME[CODE[3]]} khép lại lời cầu nguyện, {GNAME[CODE[2]]} đứng ngay trước nó." (trụ ngoài cùng bên phải là trụ cuối)'),
-    ("cellB", 13, 10, f'Hình khắc cổ: "{GNAME[unused[1]]} không có chỗ trên cánh Đại Môn."'),
+    ("memory", 15, 3, f'Old carving: "The {GNAME[CODE[0]]} opens the prayer, the {GNAME[CODE[1]]} follows right after." (count dials from the left)'),
+    ("library", 7, 12, f'Old carving: "The {GNAME[unused[0]]} has no place on the Great Gate."'),
+    ("maze", 3, 7, f'Old carving: "The {GNAME[CODE[3]]} ends the prayer, the {GNAME[CODE[2]]} stands right before it." (the rightmost dial is the last)'),
+    ("cellB", 13, 10, f'Old carving: "The {GNAME[unused[1]]} has no place on the Great Gate."'),
 ]
 def near_free(r, dx, dy):
     """The free floor cell closest to (dx, dy) inside room r."""
