@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LastDescent.Core;
 using LastDescent.DebugTools;
+using LastDescent.Maya;
 using LastDescent.Net;
 using TMPro;
 using UnityEngine;
@@ -23,7 +24,9 @@ namespace LastDescent.UI
     /// <item><see cref="GameEvents.ShardCollected"/>: "Screen / shard_ember|arcane|crimson|abyss".</item>
     /// <item><see cref="GameEvents.RunEnded"/> (victory): "Screen / gather" → "seal" → "gate" → "victory" → chapter 1
     /// progress (<see cref="ChapterProgressScreen"/>; the clear is saved locally in <see cref="ChapterProgress"/>);
-    /// (defeat): "Screen / defeat" (also when <see cref="PlayerSpawner.PartnerLost"/> ends the run after the countdown).</item>
+    /// (defeat): "Screen / defeat" (also when <see cref="PlayerSpawner.PartnerLost"/> ends the run after the countdown).
+    /// In the MAYA TEMPLE map (<see cref="MayaTemple"/>) a victory shows "victory" with the temple's lines, then the progress
+    /// (MAYA TEMPLE saved as cleared).</item>
     /// </list>
     /// Event screens queue and advance with their button. The screens only display state and call
     /// <see cref="SessionService.LeaveAsync"/>; they never change the run. Replaces <see cref="RoomMenu"/>'s IMGUI
@@ -205,6 +208,13 @@ namespace LastDescent.UI
                 ShowDefeat();
                 return;
             }
+            if (MayaTemple.IsActive)
+            {
+                ChapterProgress.MarkCleared(MayaTemple.MapIndex);
+                Enqueue(() => ShowVictory("TEMPLE ESCAPED", "Both explorers escaped the temple.", "MAYA TEMPLE CLEARED", false));
+                Enqueue(ShowProgress);
+                return;
+            }
             ChapterProgress.MarkCleared(0); // THE DESCENT
             Enqueue(() => ShowStory("Gather", "4 / 4  FRAGMENTS", "THE FOUR SHARDS CONVERGE",
                 "The four fragments rise from the shared collection and meet in the Boss Room.", "CONTINUE", true));
@@ -283,7 +293,9 @@ namespace LastDescent.UI
         }
 
         // Kit "Screen / victory".
-        private void ShowVictory()
+        private void ShowVictory() => ShowVictory("GUARDIAN DEFEATED", "The Guardian has fallen.", "ANCIENT SEAL RESTORED", true);
+
+        private void ShowVictory(string eyebrow, string line, string result, bool fragments)
         {
             var root = EventLayer("Victory", ScreenBg);
             var f = Frame(root);
@@ -295,13 +307,16 @@ namespace LastDescent.UI
             Shade(f, "Bottom fade", 140, 632, 1140, 46, Direction.TopToBottom, A(ScreenBg, 0f), ScreenBg);
             var g = Group(f, "Victory results", 75, 150, 655, 432);
             Box(g, "Top rule", 0, 28, 47, 4, Title);
-            Label(g, "Eyebrow", "GUARDIAN DEFEATED", 0, 0, 560, 18, 13, Title);
+            Label(g, "Eyebrow", eyebrow, 0, 0, 560, 18, 13, Title);
             Label(g, "Heading", "VICTORY", 0, 55, 620, 70, 51, Title);
-            Label(g, "Line", "The Guardian has fallen.", 0, 133, 470, 30, 22, Hex("#f2eee3"), false, bold: true);
+            Label(g, "Line", line, 0, 133, 470, 30, 22, Hex("#f2eee3"), false, bold: true);
             Box(g, "Results line", 0, 195, 430, 1, Hex("#384a63"));
-            Label(g, "Seal", "ANCIENT SEAL RESTORED", 0, 220, 565, 18, 13, Teal);
-            Label(g, "Fragments text", $"Shared fragments collected  ·  {Count(_mask | 8)} / 4", 0, 253, 440, 24, 17, Hex("#b5c2d6"), false);
-            for (int i = 0; i < 4; i++) Fragment(g, i, (_mask & (1 << i)) != 0 || i == 3, 47 * i, 292);
+            Label(g, "Seal", result, 0, 220, 565, 18, 13, Teal);
+            if (fragments)
+            {
+                Label(g, "Fragments text", $"Shared fragments collected  ·  {Count(_mask | 8)} / 4", 0, 253, 440, 24, 17, Hex("#b5c2d6"), false);
+                for (int i = 0; i < 4; i++) Fragment(g, i, (_mask & (1 << i)) != 0 || i == 3, 47 * i, 292);
+            }
             FocusEvent(KitButton(g, "VIEW PROGRESS", PixelButton.Variant.Primary, 0, 365, 224, 54, Next));
         }
 

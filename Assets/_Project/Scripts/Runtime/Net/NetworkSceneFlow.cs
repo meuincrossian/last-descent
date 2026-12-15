@@ -58,10 +58,12 @@ namespace LastDescent.Net
                 Debug.LogError($"[LD] Restart failed to load '{scene}': {status}. Is it in the build scene list?");
         }
 
-        /// <summary>Reload the active scene without the network (after leaving a session).</summary>
+        /// <summary>Reload the active scene without the network (after leaving a session); from the Maya Temple, load the game scene.</summary>
         public static void ReloadLocally()
         {
             var active = SceneManager.GetActiveScene();
+            // Leaving the Maya Temple map goes back to the game scene (first in the build list): menu, lobby and run live there.
+            if (active.name == Maya.MayaTemple.SceneName) { SceneManager.LoadScene(0); return; }
             if (active.buildIndex >= 0) { SceneManager.LoadScene(active.buildIndex); return; }
 #if UNITY_EDITOR
             // Scene opened in the editor but not in the build list.

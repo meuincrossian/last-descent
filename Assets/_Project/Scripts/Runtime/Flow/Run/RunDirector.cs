@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using AncientDungeon;
 using LastDescent.Core;
 using LastDescent.FX;
+using LastDescent.Maya;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -77,8 +78,11 @@ namespace LastDescent.Flow
         /// <summary>Team shard inventory.</summary>
         public ShardInventory Shards => _shards ? _shards.Inventory : default;
 
-        /// <summary>Number of chapter maps that can be played today (the first ones in the lobby's map list).</summary>
-        public const int PlayableMaps = 1;
+        /// <summary>
+        /// Number of chapter maps that can be played today (the first ones in the lobby's map list):
+        /// THE DESCENT (this run) and MAYA TEMPLE (its own scene, <see cref="MayaTemple"/>).
+        /// </summary>
+        public const int PlayableMaps = 2;
         /// <summary>
         /// Every machine: true while the co-op lobby is open (online run not started yet; players are frozen).
         /// Closed by <see cref="ServerStartGame"/>, at once in solo (bot teammate) and after a restart.
@@ -247,10 +251,14 @@ namespace LastDescent.Flow
             _selectedMap.Value = (byte)index;
         }
 
-        /// <summary>Host: START GAME. Closes the co-op lobby and lets the run begin, if <see cref="CanStartGame"/>.</summary>
+        /// <summary>
+        /// Host: START GAME, if <see cref="CanStartGame"/>. THE DESCENT closes the co-op lobby and lets the run begin;
+        /// MAYA TEMPLE loads its own scene for both machines (this scene unloads).
+        /// </summary>
         public void ServerStartGame()
         {
             if (!IsServer || !CanStartGame) return;
+            if (_selectedMap.Value == MayaTemple.MapIndex) { MayaTemple.ServerLoad(NetworkManager); return; }
             CloseCoopLobby();
         }
 

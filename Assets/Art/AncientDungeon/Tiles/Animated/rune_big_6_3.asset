@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: rune_big_6_3
   m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
   m_AnimatedSprites:
-  - {fileID: 761226421, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
-  - {fileID: 1426289638, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
-  - {fileID: -1093928468, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
-  - {fileID: -489757024, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
-  - {fileID: 1057978017, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
-  - {fileID: 1735352725, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: -406104918, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: -1681209512, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: 945873809, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: 1977325358, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: 211109118, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
+  - {fileID: -535535435, guid: 4889dee58af9fec4688295a3c229907f, type: 3}
   m_MinSpeed: 3
   m_MaxSpeed: 3
   m_AnimationStartTime: 0

@@ -234,7 +234,7 @@ namespace LastDescent.UI
 
             var button = card.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
-            button.navigation = new Navigation { mode = Navigation.Mode.None }; // one playable map: nothing to pick by keys
+            button.navigation = new Navigation { mode = Navigation.Mode.None }; // maps are picked with the mouse
             int index = i;
             button.onClick.AddListener(() => { if (RunDirector.Instance) RunDirector.Instance.ServerSelectMap(index); });
             _cards[i] = button;

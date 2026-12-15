@@ -1,4 +1,5 @@
 using System;
+using LastDescent.Flow;
 using TMPro;
 using UnityEngine;
 using static LastDescent.UI.UiKit;
@@ -7,7 +8,8 @@ namespace LastDescent.UI
 {
     /// <summary>
     /// Local (per machine) chapter 1 progress, stored in PlayerPrefs under <see cref="Key"/> as the highest cleared
-    /// node index (-1 = none). Only THE DESCENT (index 0) is playable for now.
+    /// node index (-1 = none). THE DESCENT (index 0) and MAYA TEMPLE (index 1) are playable for now; clearing a node
+    /// counts every node before it as cleared too.
     /// </summary>
     public static class ChapterProgress
     {
@@ -31,7 +33,8 @@ namespace LastDescent.UI
 
     /// <summary>
     /// Kit Phase 06 "31 CHAPTER 1 / THE ROAD BELOW / EDITABLE": the chapter map after Victory. The route art shows
-    /// THE DESCENT cleared, MAYA TEMPLE reached (marked COMING SOON) and the rest locked; NEXT MAP stays disabled.
+    /// THE DESCENT cleared and the rest locked; from <see cref="ChapterProgress.ClearedCount"/>, cleared nodes are marked
+    /// CLEARED and the next one UP NEXT (playable) or COMING SOON. NEXT MAP stays disabled.
     /// </summary>
     public static class ChapterProgressScreen
     {
@@ -51,13 +54,16 @@ namespace LastDescent.UI
             var f = Frame(parent);
             Art(f, "Map", LoadTexture("ChapterMap"), 0, 0, 1280, 720);
             Label(f, "Chapter", "CHAPTER 1", 52, 61, 288, 32, 32, Title);
+            int cleared = ChapterProgress.ClearedCount;
             for (int i = 0; i < NodeLabels.Length; i++)
             {
                 var n = NodeLabels[i];
                 Label(f, ChapterProgress.Nodes[i], ChapterProgress.Nodes[i], n.x, n.y, n.w, 11, 11, Hex(n.color));
+                // Not in the kit: the node's state under its name.
+                string state = i < cleared ? "CLEARED"
+                    : i == cleared ? (i < RunDirector.PlayableMaps ? "UP NEXT" : "COMING SOON") : null;
+                if (state != null) Label(f, "State / " + ChapterProgress.Nodes[i], state, n.x, n.y + 18, n.w, 8, 8, Title, align: TextAlignmentOptions.Top);
             }
-            // Not in the kit: the next node has no map yet.
-            Label(f, "Coming soon", "COMING SOON", 322, 497, 121, 8, 8, Title, align: TextAlignmentOptions.Top);
             KitButton(f, "NEXT MAP", PixelButton.Variant.Primary, 1007, 619, 224, 54).interactable = false;
             Art(f, "Route", LoadTexture("ChapterRoute"), 7, 46, 1245, 702);
             return KitButton(f, "BACK TO MENU", PixelButton.Variant.Secondary, 52, 620, 224, 54, back);
