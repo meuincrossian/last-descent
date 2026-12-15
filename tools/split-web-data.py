@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Split the WebGL data file into parts the host accepts, and make index.html join them.
+
+Cloudflare Workers static assets refuse files over 25 MiB, and Builds/Web/Build/Web.data.unityweb (Brotli) is
+about that size. This cuts it into parts of PART_BYTES, deletes the original, and patches index.html so the page
+downloads the parts, joins them into one Blob and hands its URL to Unity as dataUrl. The bytes are unchanged:
+the loader's decompression fallback still unpacks the Brotli data in the browser, as it does today.
+
+Run after RemoteRunner.BuildWebGL (tools/deploy-web.sh does). Safe to run twice: an already split build is left alone.
+Usage: python3 -I tools/split-web-data.py [Builds/Web]
+"""
+import json
+import os
+import sys
+
+PART_BYTES = 20 * 1024 * 1024  # under the 25 MiB per-file limit, with room for the file to grow
+DATA = "Web.data.unityweb"
+MARKER = "/* LD split data */"
+
+ORIGINAL_DATA_URL = 'dataUrl: buildUrl + "/Web.data.unityweb",'
+ORIGINAL_ONLOAD = "script.onload = () => {"
+ORIGINAL_SCRIPT = '      var script = document.createElement("script");'
+ORIGINAL_CREATE = "        createUnityInstance(canvas, config, (progress) => {"
+
+JOIN_JS = """      __MARKER__
+      // The data file is split in parts (tools/split-web-data.py: the host limits files to 25 MiB). Download them,
+      // join them into one Blob and give Unity its URL. Same bytes as one file; Unity unpacks them as before.
+      var ldDataParts = __PARTS__;
+      var ldDataBytes = __BYTES__;
+      async function ldJoinData(onProgress) {
+        var blobs = [], loaded = 0;
+        for (var i = 0; i < ldDataParts.length; i++) {
+          var res = await fetch(buildUrl + "/" + ldDataParts[i]);
+          if (!res.ok) throw new Error("Could not download " + ldDataParts[i] + " (" + res.status + ")");
+          var reader = res.body.getReader();
+          for (;;) {
+            var step = await reader.read();
+            if (step.done) break;
+            blobs.push(step.value);
+            loaded += step.value.length;
+            onProgress(Math.min(1, loaded / ldDataBytes));
+          }
+        }
+        return URL.createObjectURL(new Blob(blobs, { type: "application/octet-stream" }));
+      }
+"""
+
+JOIN_CALL = """        loadingContainer.style.display = "block";
+        try {
+          config.dataUrl = await ldJoinData((p) => { progressBarFull.style.width = 100 * p + "%"; });
+        } catch (e) {
+          alert("Loading the game failed: " + e.message + ". Please reload the page.");
+          return;
+        }
+        progressBarFull.style.width = "0%";
+"""
+
+
+def main():
+    web = sys.argv[1] if len(sys.argv) > 1 else "Builds/Web"
+    build = os.path.join(web, "Build")
+    data = os.path.join(build, DATA)
+    index = os.path.join(web, "index.html")
+
+    if not os.path.exists(data):
+        html = open(index, encoding="utf-8").read()
+        if MARKER in html:
+            print("split-web-data: already split, nothing to do")
+            return 0
+        print(f"split-web-data: {data} is missing and index.html is not patched", file=sys.stderr)
+        return 1
+
+    for name in os.listdir(build):
+        if name.startswith("Web.data.part"):
+            os.remove(os.path.join(build, name))
+
+    size = os.path.getsize(data)
+    parts = []
+    with open(data, "rb") as src:
+        while True:
+            chunk = src.read(PART_BYTES)
+            if not chunk:
+                break
+            name = f"Web.data.part{len(parts) + 1}.bin"
+            with open(os.path.join(build, name), "wb") as dst:
+                dst.write(chunk)
+            parts.append(name)
+
+    html = open(index, encoding="utf-8").read()
+    for needle in (ORIGINAL_DATA_URL, ORIGINAL_ONLOAD, ORIGINAL_CREATE, ORIGINAL_SCRIPT):
+        if html.count(needle) != 1:
+            print(f"split-web-data: index.html changed shape, cannot find: {needle}", file=sys.stderr)
+            for name in parts:
+                os.remove(os.path.join(build, name))
+            return 1
+    join_js = JOIN_JS.replace("__MARKER__", MARKER).replace("__PARTS__", json.dumps(parts)).replace("__BYTES__", str(size))
+    html = html.replace(ORIGINAL_DATA_URL, 'dataUrl: "", // set from the joined parts, see ldJoinData')
+    html = html.replace(ORIGINAL_SCRIPT, join_js + "\n" + ORIGINAL_SCRIPT, 1)
+    html = html.replace(ORIGINAL_ONLOAD, "script.onload = async () => {")
+    html = html.replace(ORIGINAL_CREATE, JOIN_CALL + ORIGINAL_CREATE)
+    with open(index, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    os.remove(data)
+    print(f"split-web-data: {size} bytes -> {len(parts)} parts: {', '.join(parts)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
