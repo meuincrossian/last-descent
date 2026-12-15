@@ -58,7 +58,7 @@ namespace LastDescent.EditorTemp
         {
             try
             {
-                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli; // gzip outgrew the CDN 25 MiB file limit
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; // the page unpacks the data natively (tools/split-web-data.py); the CDN 25 MiB limit is handled by splitting
                 PlayerSettings.WebGL.decompressionFallback = true;
                 PlayerSettings.WebGL.dataCaching = false; // the data comes as a joined Blob (tools/split-web-data.py); the browser caches the parts
                 PlayerSettings.defaultWebScreenWidth = 1280;

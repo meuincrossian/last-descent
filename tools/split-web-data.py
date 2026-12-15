@@ -3,8 +3,10 @@
 
 Cloudflare Workers static assets refuse files over 25 MiB, and Builds/Web/Build/Web.data.unityweb (Brotli) is
 about that size. This cuts it into parts of PART_BYTES, deletes the original, and patches index.html so the page
-downloads the parts, joins them into one Blob and hands its URL to Unity as dataUrl. The bytes are unchanged:
-the loader's decompression fallback still unpacks the Brotli data in the browser, as it does today.
+downloads the parts, joins them into one Blob and hands its URL to Unity as dataUrl. A gzip build (RemoteRunner)
+is unpacked by the browser's own DecompressionStream before Unity sees it: Unity's JavaScript decompression
+fallback sometimes failed on the ~26 MB data file ("reading 'subarray'"). Browsers without DecompressionStream
+get the packed Blob and Unity's fallback unpacks it as before.
 
 Run after RemoteRunner.BuildWebGL (tools/deploy-web.sh does). Safe to run twice: an already split build is left alone.
 Usage: python3 -I tools/split-web-data.py [Builds/Web]
@@ -29,6 +31,7 @@ JOIN_JS = """      __MARKER__
       // join them into one Blob and give Unity its URL. Same bytes as one file; Unity unpacks them as before.
       var ldDataParts = __PARTS__;
       var ldDataBytes = __BYTES__;
+      var ldDataGzip = __GZIP__;
       async function ldJoinData(onProgress) {
         var blobs = [], loaded = 0;
         for (var i = 0; i < ldDataParts.length; i++) {
@@ -43,7 +46,13 @@ JOIN_JS = """      __MARKER__
             onProgress(Math.min(1, loaded / ldDataBytes));
           }
         }
-        return URL.createObjectURL(new Blob(blobs, { type: "application/octet-stream" }));
+        var packed = new Blob(blobs, { type: "application/octet-stream" });
+        if (ldDataGzip && typeof DecompressionStream === "function") {
+          // Native unpacking: fast and light, and Unity then reads the data as it is.
+          var unpacked = await new Response(packed.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
+          return URL.createObjectURL(unpacked);
+        }
+        return URL.createObjectURL(packed);
       }
 """
 
@@ -118,7 +127,10 @@ def main():
             for name in parts:
                 os.remove(os.path.join(build, name))
             return 1
-    join_js = JOIN_JS.replace("__MARKER__", MARKER).replace("__PARTS__", json.dumps(parts)).replace("__BYTES__", str(size))
+    with open(data, "rb") as src:
+        gzip_data = src.read(2) == b"\x1f\x8b"
+    join_js = (JOIN_JS.replace("__MARKER__", MARKER).replace("__PARTS__", json.dumps(parts))
+               .replace("__BYTES__", str(size)).replace("__GZIP__", "true" if gzip_data else "false"))
     html = html.replace(ORIGINAL_DATA_URL, 'dataUrl: "", // set from the joined parts, see ldJoinData')
     html = html.replace(ORIGINAL_SCRIPT, join_js + "\n" + ORIGINAL_SCRIPT, 1)
     html = html.replace(ORIGINAL_ONLOAD, "script.onload = async () => {")
