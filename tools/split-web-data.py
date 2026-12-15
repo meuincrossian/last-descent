@@ -35,16 +35,29 @@ JOIN_JS = """      __MARKER__
       async function ldJoinData(onProgress) {
         var blobs = [], loaded = 0;
         for (var i = 0; i < ldDataParts.length; i++) {
-          var res = await fetch(buildUrl + "/" + ldDataParts[i]);
-          if (!res.ok) throw new Error("Could not download " + ldDataParts[i] + " (" + res.status + ")");
-          var reader = res.body.getReader();
-          for (;;) {
-            var step = await reader.read();
-            if (step.done) break;
-            blobs.push(step.value);
-            loaded += step.value.length;
-            onProgress(Math.min(1, loaded / ldDataBytes));
+          // A slow or dropped connection (e.g. the CDN's first fetch of a new build) is retried twice.
+          for (var attempt = 1; ; attempt++) {
+            var chunks = [], got = 0;
+            try {
+              var res = await fetch(buildUrl + "/" + ldDataParts[i]);
+              if (!res.ok) throw new Error("Could not download " + ldDataParts[i] + " (" + res.status + ")");
+              var reader = res.body.getReader();
+              for (;;) {
+                var step = await reader.read();
+                if (step.done) break;
+                chunks.push(step.value);
+                got += step.value.length;
+                onProgress(Math.min(1, (loaded + got) / ldDataBytes));
+              }
+              break;
+            } catch (e) {
+              if (attempt >= 3) throw e;
+              console.log("[LD] Retrying " + ldDataParts[i] + " after: " + e.message);
+              await new Promise(function (r) { setTimeout(r, 1500 * attempt); });
+            }
           }
+          for (var c = 0; c < chunks.length; c++) blobs.push(chunks[c]);
+          loaded += got;
         }
         var packed = new Blob(blobs, { type: "application/octet-stream" });
         if (ldDataGzip && typeof DecompressionStream === "function") {
@@ -89,6 +102,20 @@ def stamp(web):
     print("split-web-data: file URLs stamped with content hashes")
 
 
+def refresh_join(index, html):
+    """Replace an already patched join block with this script's current one (same parts, size and format)."""
+    start = html.index("      " + MARKER)
+    end = html.index(ORIGINAL_SCRIPT, start)
+    block = html[start:end]
+    parts = re.sub(r"\?v=[0-9a-f]+", "", re.search(r"var ldDataParts = (\[.*?\]);", block).group(1))
+    size = re.search(r"var ldDataBytes = (\d+);", block).group(1)
+    gz = re.search(r"var ldDataGzip = (true|false);", block).group(1)
+    join_js = (JOIN_JS.replace("__MARKER__", MARKER).replace("__PARTS__", parts)
+               .replace("__BYTES__", size).replace("__GZIP__", gz))
+    with open(index, "w", encoding="utf-8") as f:
+        f.write(html[:start] + join_js + "\n" + html[end:])
+
+
 def main():
     web = sys.argv[1] if len(sys.argv) > 1 else "Builds/Web"
     build = os.path.join(web, "Build")
@@ -99,6 +126,7 @@ def main():
         html = open(index, encoding="utf-8").read()
         if MARKER in html:
             print("split-web-data: already split")
+            refresh_join(index, html)
             stamp(web)
             return 0
         print(f"split-web-data: {data} is missing and index.html is not patched", file=sys.stderr)
