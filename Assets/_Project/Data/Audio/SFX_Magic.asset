@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1245356f0e1242f8aa478552f3c18fb, type: 3}
+  m_Name: SFX_Magic
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundCue
+  _clips:
+  - {fileID: 8300000, guid: b13bc6efd81ab478087f1c0c565b5d00, type: 3}
+  - {fileID: 8300000, guid: e671d0b73ebf149dc99b50726e77babf, type: 3}
+  - {fileID: 8300000, guid: ef62582a913bd48e4a24a9d825a6dcaa, type: 3}
+  _volume: {x: 0.45, y: 0.5}
+  _pitch: {x: 0.94, y: 1.06}
+  _spatial: 1
+  _minDistance: 13
+  _maxDistance: 30
+  _cooldown: 0.15
+  _output: {fileID: 0}

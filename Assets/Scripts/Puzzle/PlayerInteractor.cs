@@ -12,6 +12,9 @@ namespace AncientDungeon.Puzzle
         public Key altKey = Key.F;
         public string keyLabel = "E";
 
+        /// <summary>Raised on this machine when its player presses the use key on something (sound feedback).</summary>
+        public static event System.Action<Interactable> Used;
+
         /// <summary>Online play: when set, a use is handed to this (sent to the server) instead of happening here.</summary>
         public System.Action<Interactable> SendUse { get; set; }
 
@@ -41,6 +44,7 @@ namespace AncientDungeon.Puzzle
             PuzzleGame.SetPrompt(_player.playerIndex, best ? $"[{keyLabel}]  {best.prompt}" : null);
             if (best && !_player.Frozen && Pressed())
             {
+                Used?.Invoke(best);
                 if (SendUse != null) SendUse(best);
                 else best.Interact();
             }

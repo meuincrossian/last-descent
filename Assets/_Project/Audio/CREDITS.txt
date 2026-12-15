@@ -1,0 +1,10 @@
+Audio in this folder is public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
+
+Sound effects (SFX/): Kenney Vleugels, kenney.nl
+  Impact Sounds, RPG Audio, Interface Sounds, Sci-fi Sounds, Music Jingles
+
+Music (Music/): Juhani Junkala, "5 Chiptunes (Action)", opengameart.org/content/5-chiptunes-action
+  Title Screen -> Music_Lobby, Level 1 -> Music_Combat, Level 2 -> Music_Tension,
+  Level 3 -> Music_Boss, Ending -> Music_Calm (converted from WAV to MP3)
+
+Files are renamed <SoundId>_<n> so tools/AudioSetup can wire them (LastDescent.EditorTemp.AudioSetup.Run).

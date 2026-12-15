@@ -12,11 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1245356f0e1242f8aa478552f3c18fb, type: 3}
   m_Name: SFX_BossRoar
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundCue
-  _clips: []
-  _volume: {x: 0.9, y: 1}
-  _pitch: {x: 0.95, y: 1.05}
+  _clips:
+  - {fileID: 8300000, guid: 0e0b3aa8b6a474ce096f9812524f0e33, type: 3}
+  - {fileID: 8300000, guid: 4e9f46ac758a0403595e514402c5a5fb, type: 3}
+  _volume: {x: 0.71999997, y: 0.8}
+  _pitch: {x: 0.94, y: 1.06}
   _spatial: 0
-  _minDistance: 4
-  _maxDistance: 22
-  _cooldown: 1
+  _minDistance: 13
+  _maxDistance: 30
+  _cooldown: 2
   _output: {fileID: 0}

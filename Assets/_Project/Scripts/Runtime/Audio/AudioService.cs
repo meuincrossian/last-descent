@@ -1,12 +1,21 @@
 using System.Collections.Generic;
+using LastDescent.Boss;
 using LastDescent.Core;
+using LastDescent.FX;
 using UnityEngine;
 
 namespace LastDescent.Audio
 {
     /// <summary>
-    /// Plays <see cref="SoundCue"/>s from a pool of AudioSources. Listens to <see cref="SoundEvents"/>
-    /// and a few <see cref="GameEvents"/> (shard collected). One per scene.
+    /// Plays <see cref="SoundCue"/>s from a pool of AudioSources. One per scene. Listens to:
+    /// <list type="bullet">
+    /// <item><see cref="SoundEvents"/> (explicit sounds, e.g. UI clicks).</item>
+    /// <item><see cref="FXEvents.PixelFxRequested"/>: each pixel effect gets its sound (<see cref="ForPixelFx"/>), so slashes,
+    /// shots, explosions, heals and pickups are heard on every machine that sees them.</item>
+    /// <item><see cref="GameEvents"/>: shard collected, a player downed, run won/lost; the boss intro roar.</item>
+    /// <item>The local player's <see cref="Health"/> (hurt, revived) and <see cref="Wallet"/> (gold in = coin, out = buy).</item>
+    /// </list>
+    /// Clips are CC0 (Kenney audio packs, Juhani Junkala chiptunes); see Assets/_Project/Audio/CREDITS.txt.
     /// </summary>
     public class AudioService : SceneSingleton<AudioService>
     {
@@ -17,11 +26,17 @@ namespace LastDescent.Audio
         private readonly List<AudioSource> _sources = new();
         private readonly CueCooldown _cooldown = new();
         private int _next;
+        private Health _localHealth;
+        private Wallet _localWallet;
+
+        /// <summary>Resources path of the shared library, used when the prefab's reference is missing.</summary>
+        public const string LibraryResource = "Audio/SoundLibrary";
 
         /// <inheritdoc/>
         protected override void Awake()
         {
             base.Awake();
+            if (!_library) _library = Resources.Load<SoundLibrary>(LibraryResource);
             for (int i = 0; i < _initialSources; i++) CreateSource();
         }
 
@@ -30,6 +45,11 @@ namespace LastDescent.Audio
             SoundEvents.IdRequested += OnIdRequested;
             SoundEvents.CueRequested += OnCueRequested;
             GameEvents.ShardCollected += OnShardCollected;
+            GameEvents.PlayerDowned += OnPlayerDowned;
+            GameEvents.RunEnded += OnRunEnded;
+            GameEvents.LocalPlayerSpawned += OnLocalPlayerSpawned;
+            FXEvents.PixelFxRequested += OnPixelFx;
+            BossEncounter.IntroStarted += OnBossIntro;
         }
 
         private void OnDisable()
@@ -37,6 +57,12 @@ namespace LastDescent.Audio
             SoundEvents.IdRequested -= OnIdRequested;
             SoundEvents.CueRequested -= OnCueRequested;
             GameEvents.ShardCollected -= OnShardCollected;
+            GameEvents.PlayerDowned -= OnPlayerDowned;
+            GameEvents.RunEnded -= OnRunEnded;
+            GameEvents.LocalPlayerSpawned -= OnLocalPlayerSpawned;
+            FXEvents.PixelFxRequested -= OnPixelFx;
+            BossEncounter.IntroStarted -= OnBossIntro;
+            BindLocalPlayer(null);
         }
 
         /// <summary>Play the cue for <paramref name="id"/>. Returns the source used, or null.</summary>
@@ -66,11 +92,66 @@ namespace LastDescent.Audio
         private void OnIdRequested(SoundId id, Vector2 position) => Play(id, position);
         private void OnCueRequested(SoundCue cue, Vector2 position) => Play(cue, position);
 
-        private void OnShardCollected(int index, int total)
+        private void OnShardCollected(int index, int total) => Play(SoundId.ShardCollect, ListenerPosition());
+
+        private void OnPlayerDowned(GameObject player) =>
+            Play(SoundId.PlayerDown, player ? (Vector2)player.transform.position : ListenerPosition());
+
+        private void OnRunEnded(bool victory) => Play(victory ? SoundId.Victory : SoundId.Defeat, ListenerPosition());
+
+        private void OnBossIntro(Vector2 where, float seconds) => Play(SoundId.BossRoar, where);
+
+        private void OnPixelFx(string id, Vector2 position)
         {
-            var listener = Camera.main ? (Vector2)Camera.main.transform.position : Vector2.zero;
-            Play(SoundId.ShardCollect, listener);
+            var sound = ForPixelFx(id);
+            if (sound != SoundId.None) Play(sound, position);
         }
+
+        /// <summary>The sound for a <see cref="PixelFxId"/> effect (<see cref="SoundId.None"/> = silent).</summary>
+        public static SoundId ForPixelFx(string id) => id switch
+        {
+            PixelFxId.SwordSlash or PixelFxId.SpinSlash or PixelFxId.HeavyCleave or PixelFxId.Thrust
+                or PixelFxId.ClawSwipe or PixelFxId.DashStrike => SoundId.Swing,
+            PixelFxId.HitSpark or PixelFxId.CritHit or PixelFxId.BulletImpact or PixelFxId.BluntHit => SoundId.Hit,
+            PixelFxId.MuzzlePistol => SoundId.Shoot,
+            PixelFxId.MuzzleShotgun => SoundId.ShootHeavy,
+            PixelFxId.SmallExplosion or PixelFxId.DarkExplosion or PixelFxId.Implosion => SoundId.Explosion,
+            PixelFxId.GroundSlam or PixelFxId.Quake or PixelFxId.HeavyLanding => SoundId.Slam,
+            PixelFxId.AcidSplash => SoundId.Splash,
+            PixelFxId.CollectBurst => SoundId.Pickup,
+            PixelFxId.Heal => SoundId.Heal,
+            PixelFxId.SoulRise or PixelFxId.Poof or PixelFxId.DissolveBurn => SoundId.EnemyDeath,
+            PixelFxId.SummonRise or PixelFxId.SpawnPortal or PixelFxId.RuneCircle or PixelFxId.MagicCircleCast
+                or PixelFxId.DivineShield => SoundId.Magic,
+            PixelFxId.Thorns or PixelFxId.RootSnare => SoundId.TrapTrigger,
+            _ => SoundId.None,
+        };
+
+        // ---------------- Local player (hurt, revive, gold) ----------------
+
+        private void OnLocalPlayerSpawned(GameObject player) => BindLocalPlayer(player);
+
+        private void BindLocalPlayer(GameObject player)
+        {
+            if (_localHealth) { _localHealth.Damaged -= OnLocalDamaged; _localHealth.Revived -= OnLocalRevived; }
+            if (_localWallet) _localWallet.Changed -= OnLocalWallet;
+            _localHealth = player ? player.GetComponent<Health>() : null;
+            _localWallet = player ? player.GetComponent<Wallet>() : null;
+            if (_localHealth) { _localHealth.Damaged += OnLocalDamaged; _localHealth.Revived += OnLocalRevived; }
+            if (_localWallet) _localWallet.Changed += OnLocalWallet;
+        }
+
+        private void OnLocalDamaged(Health health, DamageInfo info) => Play(SoundId.PlayerHurt, health.transform.position);
+
+        private void OnLocalRevived(Health health) => Play(SoundId.Revive, health.transform.position);
+
+        private void OnLocalWallet(Currency currency, int value, int delta)
+        {
+            if (currency != Currency.Gold || delta == 0) return;
+            Play(delta > 0 ? SoundId.Coin : SoundId.Buy, ListenerPosition());
+        }
+
+        private static Vector2 ListenerPosition() => Camera.main ? (Vector2)Camera.main.transform.position : Vector2.zero;
 
         private AudioSource TakeSource()
         {

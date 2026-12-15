@@ -13,6 +13,8 @@ namespace LastDescent.Audio
         Boss = 5,
         Victory = 6,
         Defeat = 7,
+        /// <summary>The MAYA TEMPLE puzzle map (no run phases there).</summary>
+        Puzzle = 8,
     }
 
     /// <summary>Pure mapping from run phase to music mood.</summary>

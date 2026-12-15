@@ -31,7 +31,7 @@ namespace LastDescent.EditorTools
         /// <summary>PresentationFX prefab path.</summary>
         public const string PresentationFxPath = PrefabFx + "/PresentationFX.prefab";
         /// <summary>AudioService prefab path.</summary>
-        public const string AudioServicePath = PrefabAudio + "/AudioService.prefab";
+        public const string AudioServicePath = "Assets/_Project/Resources/Audio/AudioService.prefab"; // Resources: MAYA TEMPLE spawns it
 
         /// <summary>Build everything.</summary>
         [MenuItem("LastDescent/Build/Presentation")]

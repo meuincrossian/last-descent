@@ -12,11 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1245356f0e1242f8aa478552f3c18fb, type: 3}
   m_Name: SFX_Shoot
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundCue
-  _clips: []
-  _volume: {x: 0.9, y: 1}
-  _pitch: {x: 0.95, y: 1.05}
+  _clips:
+  - {fileID: 8300000, guid: ded3631b919794359bf21e04c52fe21c, type: 3}
+  - {fileID: 8300000, guid: cfe3ade39a18b4b9f86225a609a1d6d8, type: 3}
+  - {fileID: 8300000, guid: 6b128fee2aed943ceaf92e25fb397324, type: 3}
+  _volume: {x: 0.35999998, y: 0.4}
+  _pitch: {x: 0.94, y: 1.06}
   _spatial: 1
-  _minDistance: 4
-  _maxDistance: 22
-  _cooldown: 0.05
+  _minDistance: 13
+  _maxDistance: 30
+  _cooldown: 0.06
   _output: {fileID: 0}

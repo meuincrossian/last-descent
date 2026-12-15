@@ -12,11 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1245356f0e1242f8aa478552f3c18fb, type: 3}
   m_Name: SFX_Hit
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundCue
-  _clips: []
-  _volume: {x: 0.9, y: 1}
-  _pitch: {x: 0.95, y: 1.05}
+  _clips:
+  - {fileID: 8300000, guid: d06e879f4ae5145719a34da411247eef, type: 3}
+  - {fileID: 8300000, guid: e4c3a6929a9e64bb0be2f4c03cf347ba, type: 3}
+  - {fileID: 8300000, guid: ff4997cc0d603476b880adef4a7be545, type: 3}
+  - {fileID: 8300000, guid: 993f615daf2624452b9ea12a23b9907e, type: 3}
+  _volume: {x: 0.495, y: 0.55}
+  _pitch: {x: 0.94, y: 1.06}
   _spatial: 1
-  _minDistance: 4
-  _maxDistance: 22
-  _cooldown: 0.04
+  _minDistance: 13
+  _maxDistance: 30
+  _cooldown: 0.05
   _output: {fileID: 0}
