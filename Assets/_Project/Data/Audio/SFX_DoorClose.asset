@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1245356f0e1242f8aa478552f3c18fb, type: 3}
+  m_Name: SFX_DoorClose
+  m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundCue
+  _clips:
+  - {fileID: 8300000, guid: 7cb448e06fbee43d287e3342202890fd, type: 3}
+  - {fileID: 8300000, guid: a0fa77a81f9e94739b872d5e410720a5, type: 3}
+  _volume: {x: 0.71999997, y: 0.8}
+  _pitch: {x: 0.94, y: 1.06}
+  _spatial: 1
+  _minDistance: 13
+  _maxDistance: 30
+  _cooldown: 0.1
+  _output: {fileID: 0}

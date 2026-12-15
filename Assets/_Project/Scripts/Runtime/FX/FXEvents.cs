@@ -41,6 +41,11 @@ namespace LastDescent.FX
         public static event Action<float, float> TremorRequested;
         /// <summary>Raised by <see cref="FloatText"/>. Args: position, text, color.</summary>
         public static event Action<Vector2, string, Color> FloatTextRequested;
+        /// <summary>
+        /// Raised for every <see cref="PixelFx"/> / <see cref="PixelFxRadius"/> request (args: <see cref="PixelFxId"/>, position),
+        /// even where nothing is drawn. The audio service plays the matching sound, so effects and sounds stay in step.
+        /// </summary>
+        public static event Action<string, Vector2> PixelFxRequested;
 
         /// <summary>Show a short floating label (e.g. "+Shotgun" when an item pops out).</summary>
         public static void FloatText(Vector2 position, string text, Color color) =>
@@ -56,8 +61,11 @@ namespace LastDescent.FX
         /// (slashes, muzzle flashes, sparks); <paramref name="follow"/> makes it move with a body (auras).
         /// Returns false when nothing plays (missing sheet, or no graphics on a dedicated server) so callers can fall back.
         /// </summary>
-        public static bool PixelFx(string id, Vector2 position, Vector2 direction = default, float scale = 1f, Transform follow = null) =>
-            PixelFxPlayer.Play(id, position, direction, scale, follow);
+        public static bool PixelFx(string id, Vector2 position, Vector2 direction = default, float scale = 1f, Transform follow = null)
+        {
+            PixelFxRequested?.Invoke(id, position);
+            return PixelFxPlayer.Play(id, position, direction, scale, follow);
+        }
 
         /// <summary>
         /// Like <see cref="PixelFx"/>, but scaled so the art's horizontal reach equals <paramref name="radius"/> world units
@@ -65,6 +73,7 @@ namespace LastDescent.FX
         /// </summary>
         public static bool PixelFxRadius(string id, Vector2 position, float radius, Vector2 direction = default)
         {
+            PixelFxRequested?.Invoke(id, position);
             float reach = PixelFxPlayer.Radius(id);
             return reach > 0f && radius > 0f && PixelFxPlayer.Play(id, position, direction, radius / reach);
         }
@@ -78,6 +87,6 @@ namespace LastDescent.FX
             TremorRequested?.Invoke(Mathf.Clamp01(strength), Mathf.Max(0.1f, seconds));
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { SpawnRequested = null; DamageNumberRequested = null; TremorRequested = null; FloatTextRequested = null; }
+        private static void ResetStatics() { SpawnRequested = null; DamageNumberRequested = null; TremorRequested = null; FloatTextRequested = null; PixelFxRequested = null; }
     }
 }

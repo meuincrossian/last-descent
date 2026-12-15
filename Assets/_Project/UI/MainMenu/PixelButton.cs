@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using LastDescent.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -132,6 +133,7 @@ namespace LastDescent.UI
         /// <inheritdoc/>
         public override void OnPointerClick(PointerEventData eventData)
         {
+            if (eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable()) Click();
             base.OnPointerClick(eventData); // runs onClick: the next screen is shown in this same frame
             // Like Button.OnSubmit for Enter: keep the Pressed look a moment instead of dropping to Hover/Normal.
             if (eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable())
@@ -140,6 +142,16 @@ namespace LastDescent.UI
                 _hold = StartCoroutine(HoldPressed());
             }
         }
+
+        /// <inheritdoc/>
+        public override void OnSubmit(BaseEventData eventData)
+        {
+            if (IsActive() && IsInteractable()) Click();
+            base.OnSubmit(eventData);
+        }
+
+        // UI click sound (2D, so the position does not matter).
+        private static void Click() => SoundEvents.Play(SoundId.UiClick, Vector2.zero);
 
         private IEnumerator HoldPressed()
         {

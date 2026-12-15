@@ -12,11 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1245356f0e1242f8aa478552f3c18fb, type: 3}
   m_Name: SFX_Explosion
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundCue
-  _clips: []
-  _volume: {x: 0.9, y: 1}
-  _pitch: {x: 0.95, y: 1.05}
+  _clips:
+  - {fileID: 8300000, guid: 5527be2dc1fc54f07b5f9a98baa0b3c2, type: 3}
+  - {fileID: 8300000, guid: e5eae4a2cb8ac4eea93dd6bef2f41a00, type: 3}
+  - {fileID: 8300000, guid: f605a20b75b374a8490ce069a4970cd4, type: 3}
+  _volume: {x: 0.71999997, y: 0.8}
+  _pitch: {x: 0.94, y: 1.06}
   _spatial: 1
-  _minDistance: 4
-  _maxDistance: 22
-  _cooldown: 0.05
+  _minDistance: 13
+  _maxDistance: 30
+  _cooldown: 0.08
   _output: {fileID: 0}

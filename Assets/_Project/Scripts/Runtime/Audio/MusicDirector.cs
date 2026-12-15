@@ -27,6 +27,12 @@ namespace LastDescent.Audio
             _active = _sourceA;
         }
 
+        // Menu (no run phase yet): the lobby music. A scene that already picked a track (MAYA TEMPLE) keeps it.
+        private void Start()
+        {
+            if (Current == MusicTrack.None) PlayTrack(MusicTrack.Lobby);
+        }
+
         private void OnEnable() => GameEvents.PhaseChanged += OnPhaseChanged;
         private void OnDisable() => GameEvents.PhaseChanged -= OnPhaseChanged;
 

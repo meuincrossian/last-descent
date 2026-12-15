@@ -12,11 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1245356f0e1242f8aa478552f3c18fb, type: 3}
   m_Name: SFX_Coin
   m_EditorClassIdentifier: LastDescent.Runtime::LastDescent.Audio.SoundCue
-  _clips: []
-  _volume: {x: 0.9, y: 1}
-  _pitch: {x: 0.95, y: 1.05}
-  _spatial: 1
-  _minDistance: 4
-  _maxDistance: 22
-  _cooldown: 0.05
+  _clips:
+  - {fileID: 8300000, guid: 79b0cf7e5418145d69f8325ddbb61cc9, type: 3}
+  - {fileID: 8300000, guid: 24d03aabb7173489aa2d85480a5d9d5c, type: 3}
+  _volume: {x: 0.40499997, y: 0.45}
+  _pitch: {x: 0.94, y: 1.06}
+  _spatial: 0
+  _minDistance: 13
+  _maxDistance: 30
+  _cooldown: 0.06
   _output: {fileID: 0}
