@@ -339,6 +339,7 @@ namespace LastDescent.UI
                         if (!MayaTemple.ServerLoad(Unity.Netcode.NetworkManager.Singleton))
                         {
                             Debug.LogWarning("[LD] NEXT MAP: the Maya Temple could not be loaded.");
+                            GameEvents.RaiseNotify("MAYA TEMPLE COULD NOT BE LOADED", 3f);
                             if (focus) focus.interactable = true;
                         }
                     };

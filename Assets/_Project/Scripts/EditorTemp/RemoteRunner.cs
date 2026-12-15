@@ -39,6 +39,19 @@ namespace LastDescent.EditorTemp
             }
         }
 
+        /// <summary>
+        /// Enabled scenes of File > Build Settings (Game first, then the Maya Temple's PuzzleDungeon, ...). A scene left
+        /// out of a player build cannot be loaded there: NGO's LoadScene just refuses it.
+        /// </summary>
+        private static string[] BuildScenes()
+        {
+            var list = new System.Collections.Generic.List<string>();
+            foreach (var s in EditorBuildSettings.scenes) if (s.enabled) list.Add(s.path);
+            if (list.Count == 0) list.Add("Assets/_Project/Scenes/Game.unity");
+            Debug.Log("[LD] Build scenes: " + string.Join(", ", list));
+            return list.ToArray();
+        }
+
         // Development macOS build in a 1280x720 window, so it can run beside the Editor as the second player.
         /// <summary>Browser build (Builds/Web) that any static web server can host: gzip with decompression fallback.</summary>
         public static void BuildWebGL()
@@ -53,7 +66,7 @@ namespace LastDescent.EditorTemp
                 PlayerSettings.runInBackground = true;
                 var report = UnityEditor.BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { "Assets/_Project/Scenes/Game.unity" },
+                    scenes = BuildScenes(),
                     locationPathName = "Builds/Web",
                     target = BuildTarget.WebGL,
                     options = BuildOptions.None,
@@ -82,7 +95,7 @@ namespace LastDescent.EditorTemp
                 PlayerSettings.defaultScreenHeight = 720;
                 var report = UnityEditor.BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { "Assets/_Project/Scenes/Game.unity" },
+                    scenes = BuildScenes(),
                     locationPathName = "Builds/Windows/LastDescent.exe",
                     target = BuildTarget.StandaloneWindows64,
                     options = BuildOptions.None,
@@ -118,7 +131,7 @@ namespace LastDescent.EditorTemp
                 PlayerSettings.defaultScreenHeight = 720;
                 var report = UnityEditor.BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { "Assets/_Project/Scenes/Game.unity" },
+                    scenes = BuildScenes(),
                     locationPathName = "Builds/Mac/LastDescent.app",
                     target = BuildTarget.StandaloneOSX,
                     options = BuildOptions.Development,
