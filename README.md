@@ -3,6 +3,9 @@
 Game **co-op 2 người**, pixel art 2D góc nhìn từ trên xuống, phong cách dark fantasy.
 Thể loại: roguelike · co-op · dungeon raiders · tower defense. Làm bằng **Unity 6.6 (URP 2D)**, chơi được trên **trình duyệt (WebGL)** và **Windows**.
 
+**▶ Chơi ngay trên trình duyệt:** https://last-descent.ast-escent.workers.dev
+(máy tính, không cần cài đặt; lần tải đầu có thể hơi lâu)
+
 > Từ một biến cố bí ẩn, cổng hầm ngục xuất hiện khắp thế giới. Hai Dungeon Raider vào hầm kiếm tiền và trang bị —
 > rồi gặp một hiện tượng chưa từng được ghi nhận: **hầm ngục biến đổi**.
 
